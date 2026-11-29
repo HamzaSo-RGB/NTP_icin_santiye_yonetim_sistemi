@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SantiyeYS.AI/SantiyeYS.AI.csproj" />
+    <Project Path="src/SantiyeYS.Business/SantiyeYS.Business.csproj" />
+    <Project Path="src/SantiyeYS.Core/SantiyeYS.Core.csproj" />
+    <Project Path="src/SantiyeYS.Data/SantiyeYS.Data.csproj" />
+    <Project Path="src/SantiyeYS.UI/SantiyeYS.UI.csproj" />
+  </Folder>
+</Solution>

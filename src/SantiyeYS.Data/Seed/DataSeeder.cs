@@ -28,7 +28,7 @@ public static class DataSeeder
         var existingRoles = await context.Roles.ToListAsync();
         foreach (var (name, desc) in roleDefinitions)
         {
-            if (!existingRoles.Any(r => r.Name == name))
+            if (!existingRoles.Any(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 await context.Roles.AddAsync(new Role { Name = name, Description = desc });
             }
@@ -36,17 +36,20 @@ public static class DataSeeder
         await context.SaveChangesAsync();
 
         // 2. Kullanıcıları ekle (idempotent, her kullanıcı için ayrı PBKDF2 salt)
-        var allRoles = await context.Roles.ToDictionaryAsync(r => r.Name, r => r.Id);
+        var allRoles = (await context.Roles.ToListAsync())
+            .ToDictionary(r => r.Name, r => r.Id, StringComparer.OrdinalIgnoreCase);
         var seedUsers = new (string Username, string FullName, string Email, string RoleName, string Password)[]
         {
             ("admin", "Ahmet Yılmaz", "ahmet.yilmaz@santiyeys.local", "Admin", DefaultDemoPassword),
-            ("mudur_elif", "Elif Karahan", "elif.karahan@santiyeys.local", "ProjeMuduru", "Mudur123!"),
-            ("sefi_mehmet", "Mehmet Demir", "mehmet.demir@santiyeys.local", "SantiyeSefi", "Sefi123!"),
-            ("depo_can", "Can Öztürk", "can.ozturk@santiyeys.local", "Depocu", "Depo123!"),
-            ("isg_zeynep", "Zeynep Çelik", "zeynep.celik@santiyeys.local", "IsgUzmani", "Isg123!")
+            ("mudur_elif", "Elif Karahan", "elif.karahan@santiyeys.local", "ProjeMuduru", DefaultDemoPassword),
+            ("sefi_mehmet", "Mehmet Demir", "mehmet.demir@santiyeys.local", "SantiyeSefi", DefaultDemoPassword),
+            ("depo_can", "Can Öztürk", "can.ozturk@santiyeys.local", "Depocu", DefaultDemoPassword),
+            ("isg_zeynep", "Zeynep Çelik", "zeynep.celik@santiyeys.local", "IsgUzmani", DefaultDemoPassword)
         };
 
-        var existingUsernames = await context.Users.Select(u => u.Username).ToListAsync();
+        var existingUsernames = new HashSet<string>(
+            await context.Users.Select(u => u.Username).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
         foreach (var item in seedUsers)
         {
             if (!existingUsernames.Contains(item.Username) && allRoles.TryGetValue(item.RoleName, out int roleId))

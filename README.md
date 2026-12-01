@@ -77,7 +77,7 @@ Projeyi derleyip çalıştırabilmek için geliştirici makinesinde aşağıdaki
 ```bash
 git clone <repo-url>
 cd NTP_icin_santiye_yonetim_sistemi
-git checkout feature/faz1-iskelet
+git checkout feature/p2-giris-proje
 ```
 
 ### 2. Yapılandırma Dosyası
@@ -111,17 +111,28 @@ dotnet run --project src/SantiyeYS.UI
 
 ---
 
+## 🔐 Faz 2: Kimlik Doğrulama, Yetkilendirme, Ana Kabuk ve Proje Yönetimi
+
+- **Kimlik Doğrulama (`LoginForm` & `AuthService`)**: PBKDF2 (100.000 iterasyon, SHA-256, kullanıcı başına rastgele tuz) ile parola doğrulama; 5 hatalı denemede 15 saniye geçici kilitleme.
+- **Oturum ve Rol Bazlı Yetkilendirme (`AppSession` & `AuthorizationService`)**: DI singleton oturum yönetimi; `Admin`, `Proje Müdürü`, `Şantiye Şefi`, `Depocu`, `İSG Uzmanı` rolleri için `Dictionary<RoleType, IReadOnlySet<AppModule>>` modül erişim matrisi. Yetkisiz modüller Ribbon menüde otomatik gizlenir/kısıtlanır.
+- **Sekmeli Ana Pencere Kabuğu (`MainRibbonForm` & `BaseModuleControl`)**: `DocumentManager` (`TabbedView`) ile her modül tek sekme olarak açılır; soyut `BaseModuleControl` sınıfından türeyen modüller ortak başlık, yenileme ve hata yönetimi altyapısını paylaşır.
+- **Aktif Şantiye Seçici**: Ribbon üst çubuğundaki `LookUpEdit` üzerinden seçilen aktif şantiye `AppSession` içinde tutulur.
+- **Merkezi Hata Yönetimi (`ExceptionHandler`)**: `Application.ThreadException` ve `AppDomain.UnhandledException` yakalayıcıları ile `BusinessException` uyarıları kullanıcıya gösterilir; beklenmeyen hatalar kullanıcıya yığın izi gösterilmeden `logs/app-error.log` dosyasına yazılır.
+- **Şantiye / Proje Modülü (CRUD)**: `ProjectListControl` (`GridControl`, otomatik filtre satırı, gruplama, arama paneli, renkli durum göstergeleri, Excel'e aktarım) ve `ProjectEditForm` (`LayoutControl` + `DXValidationProvider`). Proje adı benzersizlik, tarih sırası, negatif olmayan bütçe ve bağlı kayıt uyarılı soft delete (`IsDeleted`) kuralları `ProjectService` üzerinde uygulanır.
+
+---
+
 ## 🔑 Demo Kullanıcı Giriş Bilgileri
 
 Tüm demo kullanıcıların parolaları **PBKDF2** algoritması ile hash'lenmiş ve tuzlanmıştır (salt). Veritabanında hiçbir parola düz metin olarak tutulmaz.
 
-| Kullanıcı Adı | Adı Soyadı | Rol | Demo Parolası |
-| :--- | :--- | :--- | :--- |
-| `admin` | Ahmet Yılmaz | Admin (Sistem Yöneticisi) | `Admin123!` |
-| `sefi_mehmet` | Mehmet Demir | Şantiye Şefi | `Admin123!` |
-| `muhasebe_ayse` | Ayşe Kaya | Muhasebe & Finans | `Admin123!` |
-| `depo_can` | Can Öztürk | Depo Sorumlusu | `Admin123!` |
-| `isg_zeynep` | Zeynep Çelik | İSG Uzmanı | `Admin123!` |
+| Kullanıcı Adı | Adı Soyadı | Rol | Yetki Özeti | Demo Parolası |
+| :--- | :--- | :--- | :--- | :--- |
+| `admin` | Ahmet Yılmaz | Admin | Tüm modüller + Proje CRUD + Sistem Ayarları | `Admin123!` |
+| `mudur_elif` | Elif Karahan | Proje Müdürü | Sistem Ayarları hariç tüm modüller + Proje CRUD | `Admin123!` |
+| `sefi_mehmet` | Mehmet Demir | Şantiye Şefi | Saha operasyonları, İK, Ekipman, İSG (Proje salt okunur) | `Admin123!` |
+| `depo_can` | Can Öztürk | Depocu | Depo, Stok, Satın Alma (Proje salt okunur) | `Admin123!` |
+| `isg_zeynep` | Zeynep Çelik | İSG Uzmanı | İSG, Kalite, İK (Proje salt okunur) | `Admin123!` |
 
 ---
 

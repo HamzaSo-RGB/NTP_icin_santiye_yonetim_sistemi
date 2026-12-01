@@ -1,0 +1,125 @@
+using SantiyeYS.Core.Enums;
+
+namespace SantiyeYS.Business.DTOs;
+
+public record UserDto(
+    int Id,
+    string Username,
+    string FullName,
+    string Email,
+    int RoleId,
+    string RoleName,
+    bool IsActive
+);
+
+public record LoginRequestDto(
+    string Username,
+    string Password
+);
+
+public record LoginResponseDto(
+    bool Success,
+    string Message,
+    UserDto? User
+);
+
+public record ProjectDto(
+    int Id,
+    string Name,
+    string ProjectCode,
+    string Address,
+    string City,
+    DateTime StartDate,
+    DateTime? EndDate,
+    decimal Budget,
+    ProjectStatus Status,
+    int TaskCount,
+    decimal TotalExpense
+);
+
+public record CreateProjectDto(
+    string Name,
+    string ProjectCode,
+    string Address,
+    string City,
+    DateTime StartDate,
+    DateTime? EndDate,
+    decimal Budget
+);
+
+public record EmployeeDto(
+    int Id,
+    string FirstName,
+    string LastName,
+    string FullName,
+    string IdentityNumber,
+    string PhoneNumber,
+    string? Email,
+    string Title,
+    decimal DailyWage,
+    string? Team,
+    bool IsActive
+);
+
+public record CreateEmployeeDto(
+    string FirstName,
+    string LastName,
+    string IdentityNumber,
+    string PhoneNumber,
+    string? Email,
+    string? Address,
+    string Title,
+    decimal DailyWage,
+    string? Team
+);
+
+public record MaterialDto(
+    int Id,
+    string Code,
+    string Name,
+    MaterialCategory Category,
+    MaterialUnit Unit,
+    decimal MinimumStockLevel,
+    decimal UnitPrice,
+    decimal CurrentStock
+);
+
+public record CreateMaterialDto(
+    string Code,
+    string Name,
+    MaterialCategory Category,
+    MaterialUnit Unit,
+    decimal MinimumStockLevel,
+    decimal UnitPrice,
+    string? Description
+);
+
+public record StockMovementDto(
+    int Id,
+    StockMovementType MovementType,
+    int? ProjectId,
+    string? ProjectName,
+    int WarehouseId,
+    string WarehouseName,
+    int MaterialId,
+    string MaterialName,
+    string MaterialCode,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal TotalAmount,
+    DateTime MovementDate,
+    string? DocumentNumber,
+    string? Description
+);
+
+public record CreateStockMovementDto(
+    StockMovementType MovementType,
+    int? ProjectId,
+    int WarehouseId,
+    int? DestinationWarehouseId,
+    int MaterialId,
+    decimal Quantity,
+    decimal UnitPrice,
+    string? DocumentNumber,
+    string? Description
+);

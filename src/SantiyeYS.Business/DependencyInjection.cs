@@ -1,0 +1,29 @@
+using Microsoft.Extensions.DependencyInjection;
+using SantiyeYS.Business.Services;
+using SantiyeYS.Data;
+
+namespace SantiyeYS.Business;
+
+/// <summary>
+/// İş mantığı (Business) ve Veri (Data) servislerini kapsayan DI uzantı metotları.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Katmanlı mimariye uygun olarak Data katmanını ve Business servislerini DI konteynerine bağlar.
+    /// </summary>
+    public static IServiceCollection AddBusinessServices(this IServiceCollection services, string connectionString)
+    {
+        // Data katmanı servislerini kaydet (DbContext, Repositories, UnitOfWork)
+        services.AddDataServices(connectionString);
+
+        // Business servislerini kaydet
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IEmployeeService, EmployeeService>();
+        services.AddScoped<IMaterialService, MaterialService>();
+        services.AddScoped<IStockService, StockService>();
+
+        return services;
+    }
+}

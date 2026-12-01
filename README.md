@@ -1,0 +1,159 @@
+# Şantiye Yönetim Sistemi (SantiyeYS)
+
+Nesne Tabanlı Programlama (NTP) dönem projesi kapsamında geliştirilmiş, kurumsal ölçekte inşaat ve şantiye saha operasyonlarını, bütçesini, insan kaynaklarını, malzeme stoklarını ve taşeron hakedişlerini yöneten masaüstü yönetim yazılımıdır.
+
+---
+
+## 🏗️ Mimari Yapı ve Katmanlar
+
+Uygulama, **Domain-Driven Design (DDD)** prensiplerinden ilham alan 5 katmanlı gevşek bağlı (loosely-coupled) bir mimariye sahiptir:
+
+```
+┌──────────────────────────────────────────────────────────┐
+│              SantiyeYS.UI (DevExpress WinForms)           │
+└────────────────────────────┬─────────────────────────────┘
+                             │
+                             ▼
+┌──────────────────────────────────────────────────────────┐
+│              SantiyeYS.Business (İş Mantığı, Servisler)   │
+└────────────────────────────┬─────────────────────────────┘
+                             │
+                             ▼
+┌──────────────────────────────────────────────────────────┐
+│              SantiyeYS.Data (EF Core, DbContext, UoW)     │
+└────────────────────────────┬─────────────────────────────┘
+                             │
+                             ▼
+┌──────────────────────────────────────────────────────────┐
+│              SantiyeYS.Core (Domain Modelleri, Enums)     │
+└──────────────────────────────────────────────────────────┘
+```
+
+1. **`SantiyeYS.Core`**:
+   - Varlıklar (Entities), Enum tanımları, sözleşmeler (Interfaces).
+   - `BaseEntity`: `Id`, `CreatedAt`, `UpdatedAt`, `IsDeleted` (Soft Delete).
+   - `Person` (Soyut Sınıf): `Employee` sınıfı kalıtım alır.
+   - `IRepository<T>` ve `IUnitOfWork` sözleşmeleri.
+2. **`SantiyeYS.Data`**:
+   - `AppDbContext`, Fluent API konfigürasyonları (`IEntityTypeConfiguration`).
+   - `GenericRepository<T>` ve `UnitOfWork` implementasyonları.
+   - Otomatik Soft Delete Global Query Filter ve `SaveChangesAsync` denetimi.
+   - `PBKDF2` (Rfc2898DeriveBytes) parola özetleme altyapısı.
+   - Seed verileri ve EF Core Migration'ları.
+3. **`SantiyeYS.Business`**:
+   - DTO modelleri, servis arayüzleri ve iş kuralları doğrulamaları.
+   - `BusinessException` ile Türkçe anlamlı hata yönetimi.
+   - Dependency Injection extension metotları (`AddBusinessServices`).
+4. **`SantiyeYS.AI`**:
+   - Şantiye rapor özetleme, malzeme tahminleme ve karar destek servisleri.
+5. **`SantiyeYS.UI`**:
+   - DevExpress 26.1 `RibbonForm` modern arayüz bileşenleri.
+   - Tema ve renk paleti seçici (WXI, Office 2019 vb.).
+   - Modül menü iskeleti ve DI üzerinden form başlatma.
+   - **Kural**: UI katmanı doğrudan `DbContext`'e erişmez, yalnızca `Business` servisleri üzerinden haberleşir.
+
+---
+
+## ⚙️ Kullanılan Teknolojiler ve Ön Koşullar
+
+### Sistem Ön Koşulları
+Projeyi derleyip çalıştırabilmek için geliştirici makinesinde aşağıdaki bileşenlerin yüklü olması gerekmektedir:
+- **.NET SDK**: `10.0.302` (global.json ile kilitlenmiştir)
+- **DevExpress WinForms**: Sürüm `26.1` (Unified Component Installer kurulu olmalı, yerel NuGet kaynağı: `C:\Program Files\DevExpress 26.1\Components\System\Components\Packages`)
+- **Veritabanı**: SQL Server LocalDB (`(localdb)\mssqllocaldb`) veya SQL Server Express
+- **İşletim Sistemi**: Windows 10 / 11
+
+### Temel Kütüphaneler ve Paketler
+- **C#**: 13 / .NET 10.0 (`net10.0`, `net10.0-windows`)
+- **Entity Framework Core**: `Microsoft.EntityFrameworkCore.SqlServer` (10.0.15)
+- **Dependency Injection**: `Microsoft.Extensions.DependencyInjection` (10.0.15)
+- **UI Kütüphanesi**: `DevExpress.Win` & `DevExpress.Win.Design` (26.1.6)
+
+---
+
+## 🚀 Kurulum ve Çalıştırma
+
+### 1. Depoyu Klonlama ve Dal Değiştirme
+```bash
+git clone <repo-url>
+cd NTP_icin_santiye_yonetim_sistemi
+git checkout feature/faz1-iskelet
+```
+
+### 2. Yapılandırma Dosyası
+Yerel geliştirme ortamınız için kök dizindeki veya UI altındaki `appsettings.example.json` dosyasını `appsettings.Development.json` olarak kopyalayabilir ve bağlantı dizenizi özelleştirebilirsiniz:
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=SantiyeYS_Db;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True;"
+  }
+}
+```
+*(Not: `appsettings.Development.json` .gitignore içerisindedir ve repoya commit edilemez.)*
+
+### 3. Paketleri Geri Yükleme ve Çözümü Derleme
+```bash
+dotnet restore SantiyeYS.slnx
+dotnet build SantiyeYS.slnx
+```
+
+### 4. Veritabanını Oluşturma ve Tohumlama (Seed Data)
+Veritabanını komut satırından oluşturmak için:
+```bash
+dotnet ef database update --project src/SantiyeYS.Data --startup-project src/SantiyeYS.UI
+```
+*(Uygulama ilk kez çalıştırıldığında LocalDB erişilebilirse otomatik olarak migration'ları uygular ve seed verilerini aktarır.)*
+
+### 5. Uygulamayı Başlatma
+```bash
+dotnet run --project src/SantiyeYS.UI
+```
+
+---
+
+## 🔑 Demo Kullanıcı Giriş Bilgileri
+
+Tüm demo kullanıcıların parolaları **PBKDF2** algoritması ile hash'lenmiş ve tuzlanmıştır (salt). Veritabanında hiçbir parola düz metin olarak tutulmaz.
+
+| Kullanıcı Adı | Adı Soyadı | Rol | Demo Parolası |
+| :--- | :--- | :--- | :--- |
+| `admin` | Ahmet Yılmaz | Admin (Sistem Yöneticisi) | `Admin123!` |
+| `sefi_mehmet` | Mehmet Demir | Şantiye Şefi | `Admin123!` |
+| `muhasebe_ayse` | Ayşe Kaya | Muhasebe & Finans | `Admin123!` |
+| `depo_can` | Can Öztürk | Depo Sorumlusu | `Admin123!` |
+| `isg_zeynep` | Zeynep Çelik | İSG Uzmanı | `Admin123!` |
+
+---
+
+## 📁 Çözüm Dizin Yapısı
+
+```
+NTP_icin_santiye_yonetim_sistemi/
+├── src/
+│   ├── SantiyeYS.Core/             # Temel Domain Entityleri, Enumlar, Arayüzler
+│   │   ├── Entities/               # BaseEntity, Person, Project, Employee vb.
+│   │   ├── Enums/                  # Durum ve Tip enumları
+│   │   └── Interfaces/             # IRepository, IUnitOfWork
+│   ├── SantiyeYS.Data/             # Veri Erişim Katmanı
+│   │   ├── Context/                # AppDbContext, AppDbContextFactory
+│   │   ├── Configurations/         # Fluent API (IEntityTypeConfiguration)
+│   │   ├── Migrations/             # EF Core Migration dosyaları
+│   │   ├── Repositories/           # GenericRepository, UnitOfWork
+│   │   ├── Security/               # PBKDF2 PasswordHasher
+│   │   └── Seed/                   # DataSeeder (Şantiye, Personel, Malzeme vb.)
+│   ├── SantiyeYS.Business/         # İş Mantığı ve Servisler
+│   │   ├── DTOs/                   # Veri aktarım nesneleri
+│   │   ├── Exceptions/             # BusinessException (Türkçe iş kuralı hataları)
+│   │   ├── Services/               # ProjectService, EmployeeService, StockService vb.
+│   │   └── DependencyInjection.cs  # DI kayıt uzantıları
+│   ├── SantiyeYS.AI/               # Karar Destek ve LLM Modülü
+│   └── SantiyeYS.UI/               # DevExpress WinForms (.NET 10)
+│       ├── Forms/                  # MainRibbonForm ve kullanıcı kontrolleri
+│       ├── appsettings.json        # Yapılandırma
+│       └── Program.cs              # DI ve uygulama başlangıç noktası
+├── appsettings.example.json        # Bağlantı ve API şablonu
+├── AGENTS.md                       # Geliştirici ve Agent Mimari İlkeleri
+├── README.md                       # Proje tanıtım ve rehberi
+├── global.json                     # .NET SDK 10.0.302 sabitlemesi
+└── SantiyeYS.slnx                  # .NET 10 Solution Dosyası
+```

@@ -1,67 +1,186 @@
+using DevExpress.XtraBars.Docking2010.Views.Tabbed;
 using DevExpress.XtraBars.Ribbon;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using SantiyeYS.Business.Services;
+using SantiyeYS.Core.Enums;
+using SantiyeYS.UI.Controls;
+using SantiyeYS.UI.Helpers;
 
 namespace SantiyeYS.UI.Forms;
 
 /// <summary>
 /// Şantiye Yönetim Sistemi ana RibbonForm penceresi.
-/// DevExpress Ribbon menü iskeleti, modül başlıkları ve tema seçici içerir.
+/// Rol bazlı yetkilendirme, sekmeli modül yönetimi, aktif şantiye seçimi ve tema seçici içerir.
 /// </summary>
 public partial class MainRibbonForm : RibbonForm
 {
     private readonly IProjectService _projectService;
     private readonly IEmployeeService _employeeService;
     private readonly IMaterialService _materialService;
+    private readonly IAuthService _authService;
+    private readonly ISessionContext _sessionContext;
+    private readonly IAuthorizationService _authorizationService;
+    private readonly IServiceProvider _serviceProvider;
+
+    /// <summary>
+    /// Kullanıcı çıkış yap butonuna basarak pencereyi kapattıysa true olur.
+    /// </summary>
+    public bool IsLogoutRequested { get; private set; }
 
     public MainRibbonForm(
         IProjectService projectService,
         IEmployeeService employeeService,
-        IMaterialService materialService)
+        IMaterialService materialService,
+        IAuthService authService,
+        ISessionContext sessionContext,
+        IAuthorizationService authorizationService,
+        IServiceProvider serviceProvider)
     {
         _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));
         _employeeService = employeeService ?? throw new ArgumentNullException(nameof(employeeService));
         _materialService = materialService ?? throw new ArgumentNullException(nameof(materialService));
+        _authService = authService ?? throw new ArgumentNullException(nameof(authService));
+        _sessionContext = sessionContext ?? throw new ArgumentNullException(nameof(sessionContext));
+        _authorizationService = authorizationService ?? throw new ArgumentNullException(nameof(authorizationService));
+        _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
 
         InitializeComponent();
+        ConfigureActiveProjectLookup();
         RegisterEventHandlers();
+    }
+
+    private void ConfigureActiveProjectLookup()
+    {
+        repoLookUpActiveProject.DisplayMember = "Name";
+        repoLookUpActiveProject.ValueMember = "Id";
+        repoLookUpActiveProject.Columns.Clear();
+        repoLookUpActiveProject.Columns.Add(new LookUpColumnInfo("Name", "Şantiye Adı"));
     }
 
     private void RegisterEventHandlers()
     {
-        this.Load += MainRibbonForm_Load;
-        this.barBtnRefresh.ItemClick += async (s, e) => await LoadDashboardSummary();
-        this.barBtnProjectList.ItemClick += (s, e) => ShowInfo("Şantiye Projeleri modülü seçildi.");
-        this.barBtnNewProject.ItemClick += (s, e) => ShowInfo("Yeni Şantiye Ekleme formu açılıyor...");
-        this.barBtnTasks.ItemClick += (s, e) => ShowInfo("İş Programı (WBS & Görevler) modülü seçildi.");
-        this.barBtnDailyReports.ItemClick += (s, e) => ShowInfo("Günlük Şantiye Raporları modülü seçildi.");
-        this.barBtnEmployees.ItemClick += (s, e) => ShowInfo("Personel Yönetimi modülü seçildi.");
-        this.barBtnAttendance.ItemClick += (s, e) => ShowInfo("Günlük Puantaj modülü seçildi.");
-        this.barBtnAdvances.ItemClick += (s, e) => ShowInfo("Personel Avans Takibi modülü seçildi.");
-        this.barBtnSubcontractors.ItemClick += (s, e) => ShowInfo("Taşeron Firmalar modülü seçildi.");
-        this.barBtnContracts.ItemClick += (s, e) => ShowInfo("Sözleşmeler modülü seçildi.");
-        this.barBtnProgressPayments.ItemClick += (s, e) => ShowInfo("Hakediş modülü seçildi.");
-        this.barBtnMaterials.ItemClick += (s, e) => ShowInfo("Malzeme Kataloğu modülü seçildi.");
-        this.barBtnStockMovements.ItemClick += (s, e) => ShowInfo("Stok Hareketleri modülü seçildi.");
-        this.barBtnWarehouses.ItemClick += (s, e) => ShowInfo("Şantiye Depoları modülü seçildi.");
-        this.barBtnPurchaseRequests.ItemClick += (s, e) => ShowInfo("Satın Alma Talepleri modülü seçildi.");
-        this.barBtnPurchaseOrders.ItemClick += (s, e) => ShowInfo("Satın Alma Siparişleri modülü seçildi.");
-        this.barBtnEquipments.ItemClick += (s, e) => ShowInfo("İş Makineleri ve Ekipman Parkı modülü seçildi.");
-        this.barBtnBudget.ItemClick += (s, e) => ShowInfo("Proje Bütçe ve Maliyet Kalemleri modülü seçildi.");
-        this.barBtnExpenses.ItemClick += (s, e) => ShowInfo("Gider ve Harcama modülü seçildi.");
-        this.barBtnIncidents.ItemClick += (s, e) => ShowInfo("İSG Olay & Kaza Bildirim modülü seçildi.");
-        this.barBtnTrainings.ItemClick += (s, e) => ShowInfo("İSG Eğitimleri modülü seçildi.");
-        this.barBtnPpe.ItemClick += (s, e) => ShowInfo("KKD Zimmet modülü seçildi.");
-        this.barBtnInspections.ItemClick += (s, e) => ShowInfo("Kalite Denetimleri & Punch List modülü seçildi.");
-        this.barBtnAiAssistant.ItemClick += (s, e) => ShowInfo("Yapay Zeka Şantiye Asistanı modülü seçildi.");
+        Load += MainRibbonForm_Load;
+
+        barBtnRefresh.ItemClick += async (_, _) => await LoadDashboardAndProjectsAsync();
+
+        // Proje / Şantiye modülü ve CRUD düğmeleri
+        barBtnProjectList.ItemClick += (_, _) => OpenProjectModule();
+        barBtnNewProject.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenProjectModule();
+            await ctrl.AddProjectAsync();
+        };
+        barBtnEditProject.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenProjectModule();
+            await ctrl.EditSelectedProjectAsync();
+        };
+        barBtnDeleteProject.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenProjectModule();
+            await ctrl.DeleteSelectedProjectAsync();
+        };
+        barBtnRefreshProjects.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenProjectModule();
+            await ctrl.RefreshDataAsync();
+        };
+        barBtnExportProjects.ItemClick += (_, _) =>
+        {
+            var ctrl = OpenProjectModule();
+            ctrl.ExportToExcel();
+        };
+
+        // Diğer modül sekmeleri
+        barBtnTasks.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.TasksAndReports, "İş Programı (WBS)", "Hiyerarşik görev ve iş programı yönetimi.");
+        barBtnDailyReports.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.TasksAndReports, "Günlük Şantiye Raporları", "Saha günlük faaliyet, hava durumu ve fotoğraf raporları.");
+        barBtnEmployees.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Personel Listesi", "Şantiye çalışanları ve özlük bilgileri.");
+        barBtnAttendance.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Günlük Puantaj", "Personel devam ve fazla mesai takibi.");
+        barBtnAdvances.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Avans Talepleri", "Personel avans talep ve onay süreçleri.");
+        barBtnSubcontractors.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Taşeron Firmalar", "Alt yüklenici firma ve uzmanlık yönetimi.");
+        barBtnContracts.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Taşeron Sözleşmeleri", "Sözleşme bedeli, süre ve teminat takibi.");
+        barBtnProgressPayments.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Hakediş Yönetimi", "Metraj, birim fiyat ve kesinti hesaplamaları.");
+        barBtnMaterials.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Malzeme Kataloğu", "İnşaat malzemeleri ve kritik stok tanımları.");
+        barBtnStockMovements.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Stok Hareketleri", "Giriş, çıkış ve depolar arası transfer işlemleri.");
+        barBtnWarehouses.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Şantiye Depoları", "Merkez ve saha depo tanımları.");
+        barBtnPurchaseRequests.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Satın Alma Talepleri", "Şantiyelerden gelen malzeme talepleri.");
+        barBtnPurchaseOrders.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Satın Alma Siparişleri", "Tedarikçi sipariş ve teslimat takibi.");
+        barBtnEquipments.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Equipment, "İş Makineleri & Ekipman", "Makine parkı ve saatlik maliyet bilgileri.");
+        barBtnEquipmentAssignments.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Equipment, "Saha Zimmetleri", "Ekipmanların şantiye ve operatör atamaları.");
+        barBtnEquipmentMaintenances.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Equipment, "Bakım & Onarım Takibi", "Periyodik bakım ve arıza kayıtları.");
+        barBtnBudget.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Finance, "Proje Bütçe Kalemleri", "Planlanan bütçe ve maliyet merkezleri.");
+        barBtnExpenses.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Finance, "Giderler & Masraflar", "Gerçekleşen şantiye harcamaları.");
+        barBtnIncidents.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "İSG Olay & Kaza Bildirimi", "İş kazası ve ramak kala kayıtları.");
+        barBtnTrainings.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "İSG Eğitimleri", "Saha çalışanları eğitim ve sertifika takibi.");
+        barBtnPpe.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "KKD Zimmet Takibi", "Kişisel koruyucu donanım zimmetleri.");
+        barBtnInspections.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "Kalite Denetimi & Punch List", "Saha kalite kontrol tutanakları ve eksik listesi.");
+        barBtnAiAssistant.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.AiAssistant, "Yapay Zeka Şantiye Asistanı", "Günlük rapor özetleme, stok tahmini ve risk analizi.");
+        barBtnUsers.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SystemSettings, "Kullanıcı Yönetimi", "Sistem kullanıcıları ve rol tanımlamaları.");
+
+        // Aktif şantiye seçimi
+        barEditActiveProject.EditValueChanged += BarEditActiveProject_EditValueChanged;
+
+        // Çıkış yap
+        barBtnLogout.ItemClick += BarBtnLogout_ItemClick;
     }
 
     private async void MainRibbonForm_Load(object? sender, EventArgs e)
     {
-        await LoadDashboardSummary();
+        ApplyAuthorization();
+        await LoadDashboardAndProjectsAsync();
+
+        // Varsayılan olarak Şantiye Listesi sekmesini aç
+        if (_sessionContext.CurrentRole.HasValue &&
+            _authorizationService.HasModuleAccess(_sessionContext.CurrentRole.Value, AppModule.Projects))
+        {
+            OpenProjectModule();
+        }
     }
 
-    private async Task LoadDashboardSummary()
+    private void ApplyAuthorization()
+    {
+        var user = _sessionContext.CurrentUser;
+        if (user == null)
+        {
+            return;
+        }
+
+        barStaticUser.Caption = $"Kullanıcı: {user.FullName} ({user.RoleName})";
+        var role = user.RoleType;
+
+        pageHome.Visible = _authorizationService.HasModuleAccess(role, AppModule.Home);
+        pageProjects.Visible = _authorizationService.HasModuleAccess(role, AppModule.Projects)
+                               || _authorizationService.HasModuleAccess(role, AppModule.TasksAndReports);
+        pageHR.Visible = _authorizationService.HasModuleAccess(role, AppModule.HumanResources);
+        pageSubcontractor.Visible = _authorizationService.HasModuleAccess(role, AppModule.Subcontractors);
+        pageInventory.Visible = _authorizationService.HasModuleAccess(role, AppModule.InventoryAndProcurement);
+        pageEquipment.Visible = _authorizationService.HasModuleAccess(role, AppModule.Equipment);
+        pageSafetyQuality.Visible = _authorizationService.HasModuleAccess(role, AppModule.SafetyAndQuality);
+        pageFinance.Visible = _authorizationService.HasModuleAccess(role, AppModule.Finance);
+        // Görünüm & Sistem sekmesi tema seçici nedeniyle herkese açık, ancak Kullanıcı Yönetimi sadece Admin'e açık
+        barBtnUsers.Visibility = _authorizationService.HasModuleAccess(role, AppModule.SystemSettings)
+            ? DevExpress.XtraBars.BarItemVisibility.Always
+            : DevExpress.XtraBars.BarItemVisibility.Never;
+
+        // Şantiye Şefi sadece Proje sekmesini görüyorsa altındaki İş Programı & Günlük Raporlar görünür, diğerleri gizlenir
+        groupTasks.Visible = _authorizationService.HasModuleAccess(role, AppModule.TasksAndReports);
+        barBtnDailyReports.Visibility = _authorizationService.HasModuleAccess(role, AppModule.TasksAndReports)
+            ? DevExpress.XtraBars.BarItemVisibility.Always
+            : DevExpress.XtraBars.BarItemVisibility.Never;
+        barBtnAiAssistant.Visibility = _authorizationService.HasModuleAccess(role, AppModule.AiAssistant)
+            ? DevExpress.XtraBars.BarItemVisibility.Always
+            : DevExpress.XtraBars.BarItemVisibility.Never;
+
+        // Proje CRUD yetkisi (Sadece Admin ve Proje Müdürü)
+        bool canManageProjects = _authorizationService.CanManageProjects(role);
+        barBtnNewProject.Enabled = canManageProjects;
+        barBtnEditProject.Enabled = canManageProjects;
+        barBtnDeleteProject.Enabled = canManageProjects;
+    }
+
+    private async Task LoadDashboardAndProjectsAsync()
     {
         try
         {
@@ -69,21 +188,102 @@ public partial class MainRibbonForm : RibbonForm
             var employees = await _employeeService.GetAllEmployeesAsync();
             var materials = await _materialService.GetAllMaterialsAsync();
 
-            this.barStaticStatus.Caption = $"Veritabanı Bağlantısı Aktif | Toplam Proje: {projects.Count} | Personel: {employees.Count} | Malzeme: {materials.Count}";
+            var lookupList = new List<ActiveProjectLookupItem>
+            {
+                new(0, "Tümü (Tüm Şantiyeler)")
+            };
+            lookupList.AddRange(projects.Select(p => new ActiveProjectLookupItem(p.Id, $"{p.ProjectCode} - {p.Name}")));
+
+            repoLookUpActiveProject.DataSource = lookupList;
+            if (barEditActiveProject.EditValue == null)
+            {
+                barEditActiveProject.EditValue = 0;
+            }
+
+            barStaticStatus.Caption = $"Bağlantı Aktif | Şantiye: {projects.Count} | Personel: {employees.Count} | Malzeme: {materials.Count}";
         }
         catch (Exception ex)
         {
-            this.barStaticStatus.Caption = "Veritabanı bağlantı hatası veya yerel DB hazırlanıyor.";
-            XtraMessageBox.Show(
-                $"Veriler yüklenirken bir hata oluştu: {ex.Message}",
-                "Bağlantı Bilgisi",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+            barStaticStatus.Caption = "Veritabanı bağlantısı kurulamadı.";
+            ExceptionHandler.Handle(ex, "Başlangıç verileri yüklenirken hata oluştu.");
         }
     }
 
-    private void ShowInfo(string message)
+    private void BarEditActiveProject_EditValueChanged(object? sender, EventArgs e)
     {
-        XtraMessageBox.Show(message, "Şantiye Yönetim Sistemi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        int selectedId = barEditActiveProject.EditValue is int id ? id : 0;
+        if (selectedId <= 0)
+        {
+            _sessionContext.SetActiveProject(null, "Tümü");
+            barStaticProject.Caption = "Aktif Şantiye: Tümü";
+            return;
+        }
+
+        if (repoLookUpActiveProject.DataSource is IEnumerable<ActiveProjectLookupItem> items)
+        {
+            var match = items.FirstOrDefault(x => x.Id == selectedId);
+            if (match != null)
+            {
+                _sessionContext.SetActiveProject(match.Id, match.Name);
+                barStaticProject.Caption = $"Aktif Şantiye: {match.Name}";
+            }
+        }
     }
+
+    private ProjectListControl OpenProjectModule()
+    {
+        const string key = "Module_Projects";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(d => Equals(d.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (ProjectListControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<ProjectListControl>();
+        control.ProjectsChanged += async (_, _) => await LoadDashboardAndProjectsAsync();
+
+        var doc = tabbedView.AddDocument(control);
+        doc.Caption = control.ModuleTitle;
+        doc.Tag = key;
+        tabbedView.Controller.Activate(doc);
+        return control;
+    }
+
+    private void OpenPlaceholderModule(AppModule module, string title, string description)
+    {
+        string key = $"Placeholder_{module}_{title}";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(d => Equals(d.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return;
+        }
+
+        var control = new ModulePlaceholderControl(module, title, description);
+        var doc = tabbedView.AddDocument(control);
+        doc.Caption = control.ModuleTitle;
+        doc.Tag = key;
+        tabbedView.Controller.Activate(doc);
+    }
+
+    private void BarBtnLogout_ItemClick(object sender, DevExpress.XtraBars.ItemClickEventArgs e)
+    {
+        var result = XtraMessageBox.Show(
+            "Oturumu kapatıp giriş ekranına dönmek istiyor musunuz?",
+            "Çıkış Onayı",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (result != DialogResult.Yes)
+        {
+            return;
+        }
+
+        IsLogoutRequested = true;
+        _authService.Logout();
+        Close();
+    }
+
+    private sealed record ActiveProjectLookupItem(int Id, string Name);
 }

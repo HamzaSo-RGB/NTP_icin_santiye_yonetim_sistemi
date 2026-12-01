@@ -1,0 +1,133 @@
+using SantiyeYS.Core.Enums;
+
+namespace SantiyeYS.Business.Services;
+
+/// <summary>
+/// Rol bazlı modül ve işlem yetkilendirme sözleşmesi.
+/// </summary>
+public interface IAuthorizationService
+{
+    /// <summary>
+    /// Belirtilen rolün ilgili modüle erişim yetkisi olup olmadığını döner.
+    /// </summary>
+    bool HasModuleAccess(RoleType role, AppModule module);
+
+    /// <summary>
+    /// Belirtilen rolün erişebildiği tüm modülleri döner.
+    /// </summary>
+    IReadOnlySet<AppModule> GetAllowedModules(RoleType role);
+
+    /// <summary>
+    /// Belirtilen rolün proje/şantiye ekleme, düzenleme ve silme yetkisi olup olmadığını döner.
+    /// </summary>
+    bool CanManageProjects(RoleType role);
+
+    /// <summary>
+    /// Veritabanı rol adını RoleType enum değerine dönüştürür.
+    /// </summary>
+    RoleType ParseRole(string roleName);
+
+    /// <summary>
+    /// Rol tipinin Türkçe görünen adını döner.
+    /// </summary>
+    string GetRoleDisplayName(RoleType role);
+}
+
+/// <summary>
+/// Rol -> izinli modüller eşlemesini yöneten yetkilendirme servisi.
+/// </summary>
+public class AuthorizationService : IAuthorizationService
+{
+    private static readonly Dictionary<RoleType, IReadOnlySet<AppModule>> RoleModuleMap = new()
+    {
+        [RoleType.Admin] = new HashSet<AppModule>(Enum.GetValues<AppModule>()),
+        [RoleType.ProjeMuduru] = new HashSet<AppModule>
+        {
+            AppModule.Home,
+            AppModule.Projects,
+            AppModule.TasksAndReports,
+            AppModule.HumanResources,
+            AppModule.Subcontractors,
+            AppModule.InventoryAndProcurement,
+            AppModule.Equipment,
+            AppModule.SafetyAndQuality,
+            AppModule.Finance,
+            AppModule.AiAssistant
+        },
+        [RoleType.SantiyeSefi] = new HashSet<AppModule>
+        {
+            AppModule.Home,
+            AppModule.Projects,
+            AppModule.TasksAndReports,
+            AppModule.HumanResources,
+            AppModule.Equipment,
+            AppModule.SafetyAndQuality,
+            AppModule.AiAssistant
+        },
+        [RoleType.Depocu] = new HashSet<AppModule>
+        {
+            AppModule.Home,
+            AppModule.Projects,
+            AppModule.InventoryAndProcurement
+        },
+        [RoleType.IsgUzmani] = new HashSet<AppModule>
+        {
+            AppModule.Home,
+            AppModule.Projects,
+            AppModule.HumanResources,
+            AppModule.SafetyAndQuality
+        }
+    };
+
+    /// <inheritdoc />
+    public bool HasModuleAccess(RoleType role, AppModule module)
+    {
+        return RoleModuleMap.TryGetValue(role, out var modules) && modules.Contains(module);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlySet<AppModule> GetAllowedModules(RoleType role)
+    {
+        return RoleModuleMap.TryGetValue(role, out var modules)
+            ? modules
+            : new HashSet<AppModule>();
+    }
+
+    /// <inheritdoc />
+    public bool CanManageProjects(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru;
+    }
+
+    /// <inheritdoc />
+    public RoleType ParseRole(string roleName)
+    {
+        if (Enum.TryParse<RoleType>(roleName, ignoreCase: true, out var parsed))
+        {
+            return parsed;
+        }
+
+        return roleName.Trim().ToLowerInvariant() switch
+        {
+            "proje müdürü" or "projemuduru" => RoleType.ProjeMuduru,
+            "şantiye şefi" or "santiyesefi" => RoleType.SantiyeSefi,
+            "depocu" or "deposorumlusu" => RoleType.Depocu,
+            "isg uzmanı" or "isguzmani" => RoleType.IsgUzmani,
+            _ => RoleType.SantiyeSefi
+        };
+    }
+
+    /// <inheritdoc />
+    public string GetRoleDisplayName(RoleType role)
+    {
+        return role switch
+        {
+            RoleType.Admin => "Admin",
+            RoleType.ProjeMuduru => "Proje Müdürü",
+            RoleType.SantiyeSefi => "Şantiye Şefi",
+            RoleType.Depocu => "Depocu",
+            RoleType.IsgUzmani => "İSG Uzmanı",
+            _ => role.ToString()
+        };
+    }
+}

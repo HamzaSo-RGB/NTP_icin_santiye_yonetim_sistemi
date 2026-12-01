@@ -17,6 +17,10 @@ public static class DependencyInjection
         // Data katmanı servislerini kaydet (DbContext, Repositories, UnitOfWork)
         services.AddDataServices(connectionString);
 
+        // Oturum ve yetkilendirme servislerini singleton olarak kaydet
+        services.AddSingleton<ISessionContext, AppSession>();
+        services.AddSingleton<IAuthorizationService, AuthorizationService>();
+
         // Business servislerini kaydet
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProjectService, ProjectService>();

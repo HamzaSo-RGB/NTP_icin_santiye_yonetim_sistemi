@@ -9,6 +9,7 @@ public record UserDto(
     string Email,
     int RoleId,
     string RoleName,
+    RoleType RoleType,
     bool IsActive
 );
 
@@ -33,6 +34,7 @@ public record ProjectDto(
     DateTime? EndDate,
     decimal Budget,
     ProjectStatus Status,
+    string? Description,
     int TaskCount,
     decimal TotalExpense
 );
@@ -44,7 +46,22 @@ public record CreateProjectDto(
     string City,
     DateTime StartDate,
     DateTime? EndDate,
-    decimal Budget
+    decimal Budget,
+    ProjectStatus Status = ProjectStatus.Planlama,
+    string? Description = null
+);
+
+public record UpdateProjectDto(
+    int Id,
+    string Name,
+    string ProjectCode,
+    string Address,
+    string City,
+    DateTime StartDate,
+    DateTime? EndDate,
+    decimal Budget,
+    ProjectStatus Status,
+    string? Description
 );
 
 public record EmployeeDto(

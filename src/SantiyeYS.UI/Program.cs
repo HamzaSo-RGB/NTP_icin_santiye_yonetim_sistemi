@@ -6,7 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using SantiyeYS.Business;
 using SantiyeYS.Data.Context;
 using SantiyeYS.Data.Seed;
+using SantiyeYS.UI.Controls;
 using SantiyeYS.UI.Forms;
+using SantiyeYS.UI.Helpers;
 
 namespace SantiyeYS.UI;
 
@@ -20,6 +22,17 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
+        // Merkezi hata yönetimi yakalayıcıları
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, args) => ExceptionHandler.Handle(args.Exception, "UI Thread Exception");
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+            {
+                ExceptionHandler.Handle(ex, "AppDomain Unhandled Exception");
+            }
+        };
+
         // DevExpress Skin desteğini etkinleştir
         SkinManager.EnableFormSkins();
         UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
@@ -32,17 +45,17 @@ internal static class Program
             .AddJsonFile($"appsettings.{environment}.json", optional: true, reloadOnChange: true)
             .Build();
 
-        var connectionString = configuration.GetConnectionString("DefaultConnection") 
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? "Server=(localdb)\\mssqllocaldb;Database=SantiyeYS_Db;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True;";
 
         // Dependency Injection (DI) Konteynerini kur
         var services = new ServiceCollection();
-
-        // Katmanlı mimariye uygun Business ve Data servislerini bağla
         services.AddBusinessServices(connectionString);
 
-        // UI Formlarını kaydet
+        // UI Formları ve Modül Kontrolleri
+        services.AddTransient<LoginForm>();
         services.AddTransient<MainRibbonForm>();
+        services.AddTransient<ProjectListControl>();
 
         var serviceProvider = services.BuildServiceProvider();
 
@@ -51,21 +64,36 @@ internal static class Program
         {
             using var scope = serviceProvider.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            
-            // Eğer LocalDB erişilebilir durumdaysa otomatik migrate ve seed et
+
             if (dbContext.Database.CanConnect())
             {
                 dbContext.Database.Migrate();
                 DataSeeder.SeedAsync(dbContext).GetAwaiter().GetResult();
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // İlk açılışta LocalDB henüz başlatılmamışsa uygulamanın çökmesi engellenir
+            ExceptionHandler.LogException(ex, "Veritabanı başlangıç migration/seed hatası");
         }
 
-        // Ana RibbonForm'u DI üzerinden başlat
-        var mainForm = serviceProvider.GetRequiredService<MainRibbonForm>();
-        Application.Run(mainForm);
+        // Giriş ve Ana Pencere döngüsü (Çıkış yapıldığında tekrar giriş ekranı açılır)
+        while (true)
+        {
+            using var loginScope = serviceProvider.CreateScope();
+            var loginForm = loginScope.ServiceProvider.GetRequiredService<LoginForm>();
+            if (loginForm.ShowDialog() != DialogResult.OK)
+            {
+                break;
+            }
+
+            using var mainScope = serviceProvider.CreateScope();
+            var mainForm = mainScope.ServiceProvider.GetRequiredService<MainRibbonForm>();
+            Application.Run(mainForm);
+
+            if (!mainForm.IsLogoutRequested)
+            {
+                break;
+            }
+        }
     }
 }

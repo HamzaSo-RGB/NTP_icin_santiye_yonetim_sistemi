@@ -1,6 +1,36 @@
 namespace SantiyeYS.Core.Enums;
 
 /// <summary>
+/// Sistem kullanıcı rol tipleri.
+/// </summary>
+public enum RoleType
+{
+    Admin = 1,
+    ProjeMuduru = 2,
+    SantiyeSefi = 3,
+    Depocu = 4,
+    IsgUzmani = 5
+}
+
+/// <summary>
+/// Uygulama modülleri (yetkilendirme ve sekme yönetimi için).
+/// </summary>
+public enum AppModule
+{
+    Home = 1,
+    Projects = 2,
+    TasksAndReports = 3,
+    HumanResources = 4,
+    Subcontractors = 5,
+    InventoryAndProcurement = 6,
+    Equipment = 7,
+    SafetyAndQuality = 8,
+    Finance = 9,
+    AiAssistant = 10,
+    SystemSettings = 11
+}
+
+/// <summary>
 /// Şantiye proje durumu.
 /// </summary>
 public enum ProjectStatus

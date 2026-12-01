@@ -45,6 +45,15 @@ partial class MainRibbonForm
         this.barBtnInspections = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnAiAssistant = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnUsers = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnEditProject = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnDeleteProject = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnRefreshProjects = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnExportProjects = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnLogout = new DevExpress.XtraBars.BarButtonItem();
+        this.barEditActiveProject = new DevExpress.XtraBars.BarEditItem();
+        this.repoLookUpActiveProject = new DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit();
+        this.documentManager = new DevExpress.XtraBars.Docking2010.DocumentManager();
+        this.tabbedView = new DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView();
 
         this.barStaticUser = new DevExpress.XtraBars.BarStaticItem();
         this.barStaticProject = new DevExpress.XtraBars.BarStaticItem();
@@ -83,6 +92,9 @@ partial class MainRibbonForm
 
         ((System.ComponentModel.ISupportInitialize)(this.ribbonControl)).BeginInit();
         ((System.ComponentModel.ISupportInitialize)(this.panelContent)).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)(this.repoLookUpActiveProject)).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)(this.documentManager)).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)(this.tabbedView)).BeginInit();
         this.SuspendLayout();
 
         // ribbonControl
@@ -118,11 +130,20 @@ partial class MainRibbonForm
             this.barBtnInspections,
             this.barBtnAiAssistant,
             this.barBtnUsers,
+            this.barBtnEditProject,
+            this.barBtnDeleteProject,
+            this.barBtnRefreshProjects,
+            this.barBtnExportProjects,
+            this.barBtnLogout,
+            this.barEditActiveProject,
             this.barStaticUser,
             this.barStaticProject,
             this.barStaticStatus
         });
-        this.ribbonControl.MaxItemId = 35;
+        this.ribbonControl.MaxItemId = 45;
+        this.ribbonControl.RepositoryItems.Add(this.repoLookUpActiveProject);
+        this.ribbonControl.PageHeaderItemLinks.Add(this.barEditActiveProject);
+        this.ribbonControl.PageHeaderItemLinks.Add(this.barBtnLogout);
         this.ribbonControl.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] {
             this.pageHome,
             this.pageProjects,
@@ -220,6 +241,31 @@ partial class MainRibbonForm
         this.barBtnUsers.Caption = "Kullanıcı Yönetimi";
         this.barBtnUsers.Id = 27;
 
+        this.barBtnEditProject.Caption = "Düzenle";
+        this.barBtnEditProject.Id = 28;
+
+        this.barBtnDeleteProject.Caption = "Sil";
+        this.barBtnDeleteProject.Id = 29;
+
+        this.barBtnRefreshProjects.Caption = "Yenile";
+        this.barBtnRefreshProjects.Id = 30;
+
+        this.barBtnExportProjects.Caption = "Excel'e Aktar";
+        this.barBtnExportProjects.Id = 31;
+
+        this.barBtnLogout.Caption = "Çıkış Yap";
+        this.barBtnLogout.Id = 32;
+
+        this.barEditActiveProject.Caption = "Aktif Şantiye:";
+        this.barEditActiveProject.Edit = this.repoLookUpActiveProject;
+        this.barEditActiveProject.EditWidth = 210;
+        this.barEditActiveProject.Id = 33;
+
+        this.repoLookUpActiveProject.NullText = "Tümü (Tüm Şantiyeler)";
+        this.repoLookUpActiveProject.ShowHeader = false;
+
+        this.barBtnNewProject.Caption = "Ekle";
+
         // Sayfa 1: Ana Sayfa
         this.pageHome.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] {
             this.groupQuickActions
@@ -241,6 +287,10 @@ partial class MainRibbonForm
 
         this.groupProjects.ItemLinks.Add(this.barBtnProjectList);
         this.groupProjects.ItemLinks.Add(this.barBtnNewProject);
+        this.groupProjects.ItemLinks.Add(this.barBtnEditProject);
+        this.groupProjects.ItemLinks.Add(this.barBtnDeleteProject);
+        this.groupProjects.ItemLinks.Add(this.barBtnRefreshProjects);
+        this.groupProjects.ItemLinks.Add(this.barBtnExportProjects);
         this.groupProjects.Text = "Şantiyeler";
 
         this.groupTasks.ItemLinks.Add(this.barBtnTasks);
@@ -358,11 +408,18 @@ partial class MainRibbonForm
         this.panelContent.Location = new System.Drawing.Point(0, 158);
         this.panelContent.Size = new System.Drawing.Size(1264, 567);
 
+        // documentManager & tabbedView
+        this.documentManager.ContainerControl = this;
+        this.documentManager.RibbonAndBarsMergeStyle = DevExpress.XtraBars.Docking2010.Views.RibbonAndBarsMergeStyle.Always;
+        this.documentManager.View = this.tabbedView;
+        this.documentManager.ViewCollection.AddRange(new DevExpress.XtraBars.Docking2010.Views.BaseView[] {
+            this.tabbedView
+        });
+
         // MainRibbonForm
         this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 16F);
         this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
         this.ClientSize = new System.Drawing.Size(1264, 750);
-        this.Controls.Add(this.panelContent);
         this.Controls.Add(this.ribbonStatusBar);
         this.Controls.Add(this.ribbonControl);
         this.Name = "MainRibbonForm";
@@ -374,6 +431,9 @@ partial class MainRibbonForm
 
         ((System.ComponentModel.ISupportInitialize)(this.ribbonControl)).EndInit();
         ((System.ComponentModel.ISupportInitialize)(this.panelContent)).EndInit();
+        ((System.ComponentModel.ISupportInitialize)(this.repoLookUpActiveProject)).EndInit();
+        ((System.ComponentModel.ISupportInitialize)(this.documentManager)).EndInit();
+        ((System.ComponentModel.ISupportInitialize)(this.tabbedView)).EndInit();
         this.ResumeLayout(false);
         this.PerformLayout();
     }
@@ -412,6 +472,15 @@ partial class MainRibbonForm
     private DevExpress.XtraBars.BarButtonItem barBtnInspections;
     private DevExpress.XtraBars.BarButtonItem barBtnAiAssistant;
     private DevExpress.XtraBars.BarButtonItem barBtnUsers;
+    private DevExpress.XtraBars.BarButtonItem barBtnEditProject;
+    private DevExpress.XtraBars.BarButtonItem barBtnDeleteProject;
+    private DevExpress.XtraBars.BarButtonItem barBtnRefreshProjects;
+    private DevExpress.XtraBars.BarButtonItem barBtnExportProjects;
+    private DevExpress.XtraBars.BarButtonItem barBtnLogout;
+    private DevExpress.XtraBars.BarEditItem barEditActiveProject;
+    private DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit repoLookUpActiveProject;
+    private DevExpress.XtraBars.Docking2010.DocumentManager documentManager;
+    private DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView tabbedView;
 
     private DevExpress.XtraBars.BarStaticItem barStaticUser;
     private DevExpress.XtraBars.BarStaticItem barStaticProject;

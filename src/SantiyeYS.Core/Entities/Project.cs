@@ -49,6 +49,11 @@ public class Project : BaseEntity
     public ProjectStatus Status { get; set; } = ProjectStatus.Planlama;
 
     /// <summary>
+    /// Proje hakkında genel açıklama ve notlar.
+    /// </summary>
+    public string? Description { get; set; }
+
+    /// <summary>
     /// Şantiye yöneticisi / şefi (EmployeeId opsiyonel).
     /// </summary>
     public int? ProjectManagerId { get; set; }

@@ -47,8 +47,10 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(x => x.Address).HasMaxLength(300).IsRequired();
         builder.Property(x => x.City).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Budget).HasPrecision(18, 2);
+        builder.Property(x => x.Description).HasMaxLength(1000);
 
         builder.HasIndex(x => x.ProjectCode).IsUnique();
+        builder.HasIndex(x => x.Name).IsUnique().HasFilter("[IsDeleted] = 0");
 
         builder.HasOne(x => x.ProjectManager)
             .WithMany()

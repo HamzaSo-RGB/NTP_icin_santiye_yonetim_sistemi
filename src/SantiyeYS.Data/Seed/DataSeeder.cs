@@ -15,90 +15,56 @@ public static class DataSeeder
 
     public static async Task SeedAsync(AppDbContext context)
     {
-        // 1. Rolleri ekle
-        if (!await context.Roles.AnyAsync())
+        // 1. Rolleri ekle (idempotent)
+        var roleDefinitions = new (string Name, string Description)[]
         {
-            var roles = new List<Role>
-            {
-                new() { Name = "Admin", Description = "Sistem Yöneticisi - Tüm modüllere tam erişim" },
-                new() { Name = "SantiyeSefi", Description = "Şantiye Şefi - Saha operasyonları, görevler ve günlük raporlar" },
-                new() { Name = "Muhasebe", Description = "Muhasebe & Finans - Bütçe, hakediş ve masraf yönetimi" },
-                new() { Name = "DepoSorumlusu", Description = "Depo & Satın Alma - Malzeme giriş/çıkış ve stok takibi" },
-                new() { Name = "ISGUzmani", Description = "İş Sağlığı ve Güvenliği - İSG olayları, eğitimler ve KKD zimmet" }
-            };
+            ("Admin", "Sistem Yöneticisi - Tüm modüllere tam erişim"),
+            ("ProjeMuduru", "Proje Müdürü - Proje yönetimi, finans, taşeron ve raporlama"),
+            ("SantiyeSefi", "Şantiye Şefi - Saha operasyonları, görevler, puantaj ve günlük raporlar"),
+            ("Depocu", "Depocu - Malzeme kataloğu, depo stok hareketleri ve satın alma"),
+            ("IsgUzmani", "İSG Uzmanı - İSG olayları, eğitimler, KKD zimmet ve kalite denetimi")
+        };
 
-            await context.Roles.AddRangeAsync(roles);
-            await context.SaveChangesAsync();
-        }
-
-        // 2. Kullanıcıları ekle
-        if (!await context.Users.AnyAsync())
+        var existingRoles = await context.Roles.ToListAsync();
+        foreach (var (name, desc) in roleDefinitions)
         {
-            var adminRole = await context.Roles.FirstAsync(r => r.Name == "Admin");
-            var sefiRole = await context.Roles.FirstAsync(r => r.Name == "SantiyeSefi");
-            var muhasebeRole = await context.Roles.FirstAsync(r => r.Name == "Muhasebe");
-            var depoRole = await context.Roles.FirstAsync(r => r.Name == "DepoSorumlusu");
-            var isgRole = await context.Roles.FirstAsync(r => r.Name == "ISGUzmani");
-
-            var (hash, salt) = PasswordHasher.HashPassword(DefaultDemoPassword);
-
-            var users = new List<User>
+            if (!existingRoles.Any(r => r.Name == name))
             {
-                new()
-                {
-                    Username = "admin",
-                    FullName = "Ahmet Yılmaz",
-                    Email = "ahmet.yilmaz@santiyeye.local",
-                    PasswordHash = hash,
-                    PasswordSalt = salt,
-                    RoleId = adminRole.Id,
-                    IsActive = true
-                },
-                new()
-                {
-                    Username = "sefi_mehmet",
-                    FullName = "Mehmet Demir",
-                    Email = "mehmet.demir@santiyeye.local",
-                    PasswordHash = hash,
-                    PasswordSalt = salt,
-                    RoleId = sefiRole.Id,
-                    IsActive = true
-                },
-                new()
-                {
-                    Username = "muhasebe_ayse",
-                    FullName = "Ayşe Kaya",
-                    Email = "ayse.kaya@santiyeye.local",
-                    PasswordHash = hash,
-                    PasswordSalt = salt,
-                    RoleId = muhasebeRole.Id,
-                    IsActive = true
-                },
-                new()
-                {
-                    Username = "depo_can",
-                    FullName = "Can Öztürk",
-                    Email = "can.ozturk@santiyeye.local",
-                    PasswordHash = hash,
-                    PasswordSalt = salt,
-                    RoleId = depoRole.Id,
-                    IsActive = true
-                },
-                new()
-                {
-                    Username = "isg_zeynep",
-                    FullName = "Zeynep Çelik",
-                    Email = "zeynep.celik@santiyeye.local",
-                    PasswordHash = hash,
-                    PasswordSalt = salt,
-                    RoleId = isgRole.Id,
-                    IsActive = true
-                }
-            };
-
-            await context.Users.AddRangeAsync(users);
-            await context.SaveChangesAsync();
+                await context.Roles.AddAsync(new Role { Name = name, Description = desc });
+            }
         }
+        await context.SaveChangesAsync();
+
+        // 2. Kullanıcıları ekle (idempotent, her kullanıcı için ayrı PBKDF2 salt)
+        var allRoles = await context.Roles.ToDictionaryAsync(r => r.Name, r => r.Id);
+        var seedUsers = new (string Username, string FullName, string Email, string RoleName, string Password)[]
+        {
+            ("admin", "Ahmet Yılmaz", "ahmet.yilmaz@santiyeys.local", "Admin", DefaultDemoPassword),
+            ("mudur_elif", "Elif Karahan", "elif.karahan@santiyeys.local", "ProjeMuduru", "Mudur123!"),
+            ("sefi_mehmet", "Mehmet Demir", "mehmet.demir@santiyeys.local", "SantiyeSefi", "Sefi123!"),
+            ("depo_can", "Can Öztürk", "can.ozturk@santiyeys.local", "Depocu", "Depo123!"),
+            ("isg_zeynep", "Zeynep Çelik", "zeynep.celik@santiyeys.local", "IsgUzmani", "Isg123!")
+        };
+
+        var existingUsernames = await context.Users.Select(u => u.Username).ToListAsync();
+        foreach (var item in seedUsers)
+        {
+            if (!existingUsernames.Contains(item.Username) && allRoles.TryGetValue(item.RoleName, out int roleId))
+            {
+                var (hash, salt) = PasswordHasher.HashPassword(item.Password);
+                await context.Users.AddAsync(new User
+                {
+                    Username = item.Username,
+                    FullName = item.FullName,
+                    Email = item.Email,
+                    PasswordHash = hash,
+                    PasswordSalt = salt,
+                    RoleId = roleId,
+                    IsActive = true
+                });
+            }
+        }
+        await context.SaveChangesAsync();
 
         // 3. Şantiyeleri (Projeleri) ekle
         if (!await context.Projects.AnyAsync())
@@ -114,7 +80,8 @@ public static class DataSeeder
                     StartDate = new DateTime(2026, 1, 15),
                     EndDate = new DateTime(2027, 8, 30),
                     Budget = 150_000_000.00m,
-                    Status = ProjectStatus.DevamEdiyor
+                    Status = ProjectStatus.DevamEdiyor,
+                    Description = "4 bloklu toplam 320 daireli konut ve sosyal tesis inşaatı."
                 },
                 new()
                 {
@@ -125,7 +92,8 @@ public static class DataSeeder
                     StartDate = new DateTime(2026, 3, 1),
                     EndDate = new DateTime(2027, 12, 15),
                     Budget = 280_000_000.00m,
-                    Status = ProjectStatus.DevamEdiyor
+                    Status = ProjectStatus.DevamEdiyor,
+                    Description = "18 katlı ticari ofis kulesi ve yeraltı otopark projesi."
                 }
             };
 

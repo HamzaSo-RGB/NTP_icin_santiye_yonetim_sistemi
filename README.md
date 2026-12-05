@@ -138,6 +138,15 @@ dotnet run --project src/SantiyeYS.UI
 
 ---
 
+## 📊 Faz 3-B: Görev Ağacı ve Gantt Zaman Çizelgesi (UI)
+
+- **Gantt Modülü (`TaskModuleControl`)**: `BaseModuleControl`'den türeyen ve DevExpress `GanttControl` (`DevExpress.Win.Gantt` 26.1.6) kullanan ekran; sol tarafta WBS görev ağacı, sağ tarafta zaman çizelgesi, öncül-ardıl bağımlılık okları ve çubuk içi ilerleme yüzdesi sunar. Gecikmiş görevler kırmızı renkte vurgulanır.
+- **Hızlı İlerleme Düzenleme**: Görev ağacı üzerindeki `İlerleme (%)` sütunu `RepositoryItemSpinEdit` (0–100) ile satır içi düzenlenebilir; alt görevi olan üst görevlerde salt okunurdur.
+- **Görev Kartı (`TaskEditForm`)**: `LayoutControl` + `DXValidationProvider` ile görev ekleme/düzenleme; üst görev seçiminde kendisi ve alt ağacı otomatik hariç tutulur.
+- **Ribbon ve Aktif Şantiye Entegrasyonu**: `Yeni Görev`, `Alt Görev Ekle`, `Düzenle`, `Sil`, `Yenile`, `Tümünü Aç/Kapat`, `Yakınlaştır`, `Uzaklaştır`, `Excel'e Aktar` düğmeleri `MainRibbonForm` üzerinden yönetilir. Aktif şantiye seçili değilse uyarı gösterilir; şantiye değiştiğinde liste otomatik yenilenir. Yetkisiz rollerde yazma düğmeleri devre dışıdır.
+
+---
+
 ## 🔑 Demo Kullanıcı Giriş Bilgileri
 
 Tüm demo kullanıcıların parolaları **PBKDF2** algoritması ile hash'lenmiş ve tuzlanmıştır (salt). Veritabanında hiçbir parola düz metin olarak tutulmaz.

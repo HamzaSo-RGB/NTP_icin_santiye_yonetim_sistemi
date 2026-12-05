@@ -52,6 +52,15 @@ partial class MainRibbonForm
         this.barBtnLogout = new DevExpress.XtraBars.BarButtonItem();
         this.barEditActiveProject = new DevExpress.XtraBars.BarEditItem();
         this.repoLookUpActiveProject = new DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit();
+        this.barBtnNewTask = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnNewSubTask = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnEditTask = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnDeleteTask = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnRefreshTasks = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnToggleExpandTasks = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnZoomInTasks = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnZoomOutTasks = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnExportTasks = new DevExpress.XtraBars.BarButtonItem();
         this.documentManager = new DevExpress.XtraBars.Docking2010.DocumentManager();
         this.tabbedView = new DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView();
 
@@ -136,11 +145,20 @@ partial class MainRibbonForm
             this.barBtnExportProjects,
             this.barBtnLogout,
             this.barEditActiveProject,
+            this.barBtnNewTask,
+            this.barBtnNewSubTask,
+            this.barBtnEditTask,
+            this.barBtnDeleteTask,
+            this.barBtnRefreshTasks,
+            this.barBtnToggleExpandTasks,
+            this.barBtnZoomInTasks,
+            this.barBtnZoomOutTasks,
+            this.barBtnExportTasks,
             this.barStaticUser,
             this.barStaticProject,
             this.barStaticStatus
         });
-        this.ribbonControl.MaxItemId = 45;
+        this.ribbonControl.MaxItemId = 55;
         this.ribbonControl.RepositoryItems.Add(this.repoLookUpActiveProject);
         this.ribbonControl.PageHeaderItemLinks.Add(this.barEditActiveProject);
         this.ribbonControl.PageHeaderItemLinks.Add(this.barBtnLogout);
@@ -261,6 +279,33 @@ partial class MainRibbonForm
         this.barEditActiveProject.EditWidth = 210;
         this.barEditActiveProject.Id = 33;
 
+        this.barBtnNewTask.Caption = "Yeni Görev";
+        this.barBtnNewTask.Id = 34;
+
+        this.barBtnNewSubTask.Caption = "Alt Görev Ekle";
+        this.barBtnNewSubTask.Id = 35;
+
+        this.barBtnEditTask.Caption = "Düzenle";
+        this.barBtnEditTask.Id = 36;
+
+        this.barBtnDeleteTask.Caption = "Sil";
+        this.barBtnDeleteTask.Id = 37;
+
+        this.barBtnRefreshTasks.Caption = "Yenile";
+        this.barBtnRefreshTasks.Id = 38;
+
+        this.barBtnToggleExpandTasks.Caption = "Tümünü Aç/Kapat";
+        this.barBtnToggleExpandTasks.Id = 39;
+
+        this.barBtnZoomInTasks.Caption = "Yakınlaştır";
+        this.barBtnZoomInTasks.Id = 40;
+
+        this.barBtnZoomOutTasks.Caption = "Uzaklaştır";
+        this.barBtnZoomOutTasks.Id = 41;
+
+        this.barBtnExportTasks.Caption = "Excel'e Aktar";
+        this.barBtnExportTasks.Id = 42;
+
         this.repoLookUpActiveProject.NullText = "Tümü (Tüm Şantiyeler)";
         this.repoLookUpActiveProject.ShowHeader = false;
 
@@ -294,6 +339,15 @@ partial class MainRibbonForm
         this.groupProjects.Text = "Şantiyeler";
 
         this.groupTasks.ItemLinks.Add(this.barBtnTasks);
+        this.groupTasks.ItemLinks.Add(this.barBtnNewTask);
+        this.groupTasks.ItemLinks.Add(this.barBtnNewSubTask);
+        this.groupTasks.ItemLinks.Add(this.barBtnEditTask);
+        this.groupTasks.ItemLinks.Add(this.barBtnDeleteTask);
+        this.groupTasks.ItemLinks.Add(this.barBtnRefreshTasks);
+        this.groupTasks.ItemLinks.Add(this.barBtnToggleExpandTasks);
+        this.groupTasks.ItemLinks.Add(this.barBtnZoomInTasks);
+        this.groupTasks.ItemLinks.Add(this.barBtnZoomOutTasks);
+        this.groupTasks.ItemLinks.Add(this.barBtnExportTasks);
         this.groupTasks.ItemLinks.Add(this.barBtnDailyReports);
         this.groupTasks.Text = "İş Programı & Raporlar";
 
@@ -479,6 +533,15 @@ partial class MainRibbonForm
     private DevExpress.XtraBars.BarButtonItem barBtnLogout;
     private DevExpress.XtraBars.BarEditItem barEditActiveProject;
     private DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit repoLookUpActiveProject;
+    private DevExpress.XtraBars.BarButtonItem barBtnNewTask;
+    private DevExpress.XtraBars.BarButtonItem barBtnNewSubTask;
+    private DevExpress.XtraBars.BarButtonItem barBtnEditTask;
+    private DevExpress.XtraBars.BarButtonItem barBtnDeleteTask;
+    private DevExpress.XtraBars.BarButtonItem barBtnRefreshTasks;
+    private DevExpress.XtraBars.BarButtonItem barBtnToggleExpandTasks;
+    private DevExpress.XtraBars.BarButtonItem barBtnZoomInTasks;
+    private DevExpress.XtraBars.BarButtonItem barBtnZoomOutTasks;
+    private DevExpress.XtraBars.BarButtonItem barBtnExportTasks;
     private DevExpress.XtraBars.Docking2010.DocumentManager documentManager;
     private DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView tabbedView;
 

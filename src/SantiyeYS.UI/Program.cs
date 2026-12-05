@@ -56,6 +56,7 @@ internal static class Program
         services.AddTransient<LoginForm>();
         services.AddTransient<MainRibbonForm>();
         services.AddTransient<ProjectListControl>();
+        services.AddTransient<TaskModuleControl>();
 
         var serviceProvider = services.BuildServiceProvider();
 

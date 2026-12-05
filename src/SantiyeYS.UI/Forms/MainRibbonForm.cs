@@ -94,7 +94,52 @@ public partial class MainRibbonForm : RibbonForm
         };
 
         // Diğer modül sekmeleri
-        barBtnTasks.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.TasksAndReports, "İş Programı (WBS)", "Hiyerarşik görev ve iş programı yönetimi.");
+        barBtnTasks.ItemClick += (_, _) => OpenTaskModule();
+        barBtnNewTask.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            await ctrl.AddTaskAsync(asSubTask: false);
+        };
+        barBtnNewSubTask.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            await ctrl.AddTaskAsync(asSubTask: true);
+        };
+        barBtnEditTask.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            await ctrl.EditSelectedTaskAsync();
+        };
+        barBtnDeleteTask.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            await ctrl.DeleteSelectedTaskAsync();
+        };
+        barBtnRefreshTasks.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            await ctrl.RefreshDataAsync();
+        };
+        barBtnToggleExpandTasks.ItemClick += (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            ctrl.ToggleExpandCollapse();
+        };
+        barBtnZoomInTasks.ItemClick += (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            ctrl.ZoomIn();
+        };
+        barBtnZoomOutTasks.ItemClick += (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            ctrl.ZoomOut();
+        };
+        barBtnExportTasks.ItemClick += (_, _) =>
+        {
+            var ctrl = OpenTaskModule();
+            ctrl.ExportToExcel();
+        };
         barBtnDailyReports.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.TasksAndReports, "Günlük Şantiye Raporları", "Saha günlük faaliyet, hava durumu ve fotoğraf raporları.");
         barBtnEmployees.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Personel Listesi", "Şantiye çalışanları ve özlük bilgileri.");
         barBtnAttendance.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Günlük Puantaj", "Personel devam ve fazla mesai takibi.");
@@ -178,6 +223,13 @@ public partial class MainRibbonForm : RibbonForm
         barBtnNewProject.Enabled = canManageProjects;
         barBtnEditProject.Enabled = canManageProjects;
         barBtnDeleteProject.Enabled = canManageProjects;
+
+        // Görev CRUD yetkisi (Admin, Proje Müdürü, Şantiye Şefi)
+        bool canManageTasks = _authorizationService.CanManageTasks(role);
+        barBtnNewTask.Enabled = canManageTasks;
+        barBtnNewSubTask.Enabled = false;
+        barBtnEditTask.Enabled = false;
+        barBtnDeleteTask.Enabled = false;
     }
 
     private async Task LoadDashboardAndProjectsAsync()
@@ -248,6 +300,41 @@ public partial class MainRibbonForm : RibbonForm
         doc.Tag = key;
         tabbedView.Controller.Activate(doc);
         return control;
+    }
+
+    private TaskModuleControl OpenTaskModule()
+    {
+        const string key = "Module_Tasks";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(d => Equals(d.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            var existingCtrl = (TaskModuleControl)existingDoc.Control;
+            UpdateTaskActionButtons(existingCtrl);
+            return existingCtrl;
+        }
+
+        var control = _serviceProvider.GetRequiredService<TaskModuleControl>();
+        control.SelectedTaskChanged += (_, _) => UpdateTaskActionButtons(control);
+
+        var doc = tabbedView.AddDocument(control);
+        doc.Caption = control.ModuleTitle;
+        doc.Tag = key;
+        tabbedView.Controller.Activate(doc);
+        UpdateTaskActionButtons(control);
+        return control;
+    }
+
+    private void UpdateTaskActionButtons(TaskModuleControl? ctrl)
+    {
+        bool canManage = _sessionContext.CurrentRole.HasValue &&
+                         _authorizationService.CanManageTasks(_sessionContext.CurrentRole.Value);
+        bool hasSelection = ctrl?.SelectedTask != null;
+
+        barBtnNewTask.Enabled = canManage;
+        barBtnNewSubTask.Enabled = canManage && hasSelection;
+        barBtnEditTask.Enabled = canManage && hasSelection;
+        barBtnDeleteTask.Enabled = canManage && hasSelection;
     }
 
     private void OpenPlaceholderModule(AppModule module, string title, string description)

@@ -318,7 +318,8 @@ public class TaskService : ITaskService
                 }
             }
 
-            if (startDate.Date < parentTask.StartDate.Date || endDate.Date > parentTask.EndDate.Date)
+            bool parentHasChildren = projectTasks.Any(t => t.ParentId == parentId.Value && (!taskId.HasValue || t.Id != taskId.Value));
+            if (!parentHasChildren && (startDate.Date < parentTask.StartDate.Date || endDate.Date > parentTask.EndDate.Date))
             {
                 throw new BusinessException("Alt görevin tarihleri üst görevin tarih aralığı dışına taşamaz.", "TASK_CHILD_OUT_OF_PARENT_RANGE");
             }

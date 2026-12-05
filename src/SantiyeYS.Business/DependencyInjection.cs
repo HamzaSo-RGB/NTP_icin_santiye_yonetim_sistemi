@@ -24,6 +24,7 @@ public static class DependencyInjection
         // Business servislerini kaydet
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IMaterialService, MaterialService>();
         services.AddScoped<IStockService, StockService>();

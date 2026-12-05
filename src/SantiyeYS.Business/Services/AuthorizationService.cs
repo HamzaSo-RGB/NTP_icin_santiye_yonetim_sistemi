@@ -23,6 +23,11 @@ public interface IAuthorizationService
     bool CanManageProjects(RoleType role);
 
     /// <summary>
+    /// Belirtilen rolün görev/iş programı ekleme, düzenleme ve silme yetkisi olup olmadığını döner.
+    /// </summary>
+    bool CanManageTasks(RoleType role);
+
+    /// <summary>
     /// Veritabanı rol adını RoleType enum değerine dönüştürür.
     /// </summary>
     RoleType ParseRole(string roleName);
@@ -97,6 +102,12 @@ public class AuthorizationService : IAuthorizationService
     public bool CanManageProjects(RoleType role)
     {
         return role is RoleType.Admin or RoleType.ProjeMuduru;
+    }
+
+    /// <inheritdoc />
+    public bool CanManageTasks(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru or RoleType.SantiyeSefi;
     }
 
     /// <inheritdoc />

@@ -6,4 +6,7 @@
     <Project Path="src/SantiyeYS.Data/SantiyeYS.Data.csproj" />
     <Project Path="src/SantiyeYS.UI/SantiyeYS.UI.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SantiyeYS.Tests/SantiyeYS.Tests.csproj" />
+  </Folder>
 </Solution>

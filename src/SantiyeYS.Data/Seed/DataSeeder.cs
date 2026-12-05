@@ -347,5 +347,277 @@ public static class DataSeeder
             await context.ProjectTasks.AddRangeAsync(subTask1, subTask2, subTask3);
             await context.SaveChangesAsync();
         }
+
+        // 8. İkinci şantiye (SNT-IZM-02) için 3 seviyeli, 18 adet gerçekçi inşaat görevi ekle
+        var project2Entity = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IZM-02");
+        if (project2Entity != null && !await context.ProjectTasks.AnyAsync(t => t.ProjectId == project2Entity.Id))
+        {
+            var employees = await context.Employees.Take(5).ToListAsync();
+            int? emp1 = employees.ElementAtOrDefault(0)?.Id;
+            int? emp2 = employees.ElementAtOrDefault(1)?.Id;
+            int? emp3 = employees.ElementAtOrDefault(2)?.Id;
+            int? emp4 = employees.ElementAtOrDefault(3)?.Id;
+
+            // Seviye 1: Ana Fazlar
+            var fazKaba = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "1. Kaba İnşaat Fazı",
+                Description = "Hafriyat, temel ve taşıyıcı sistem imalatları",
+                StartDate = new DateTime(2026, 9, 1),
+                EndDate = new DateTime(2026, 12, 25),
+                ProgressPercentage = 76,
+                Status = ProjectTaskStatus.DevamEdiyor,
+                AssignedEmployeeId = emp1
+            };
+            var fazCati = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "2. Çatı ve Cephe İşleri",
+                Description = "Çelik çatı, su yalıtımı ve dış cephe kaplama",
+                StartDate = new DateTime(2026, 12, 26),
+                EndDate = new DateTime(2027, 2, 15),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                AssignedEmployeeId = emp2
+            };
+            var fazInce = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "3. Tesisat ve İnce İşler",
+                Description = "Elektrik, mekanik tesisat, sıva, seramik ve boya",
+                StartDate = new DateTime(2027, 1, 10),
+                EndDate = new DateTime(2027, 4, 30),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                AssignedEmployeeId = emp3
+            };
+
+            await context.ProjectTasks.AddRangeAsync(fazKaba, fazCati, fazInce);
+            await context.SaveChangesAsync();
+
+            // Seviye 2: Alt Gruplar
+            var grpHafriyat = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "1.1 Hafriyat ve Zemin İyileştirme",
+                StartDate = new DateTime(2026, 9, 1),
+                EndDate = new DateTime(2026, 10, 10),
+                ProgressPercentage = 100,
+                Status = ProjectTaskStatus.Tamamlandi,
+                ParentId = fazKaba.Id,
+                AssignedEmployeeId = emp2
+            };
+            var grpTemel = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "1.2 Temel İşleri",
+                StartDate = new DateTime(2026, 10, 11),
+                EndDate = new DateTime(2026, 11, 20),
+                ProgressPercentage = 93,
+                Status = ProjectTaskStatus.DevamEdiyor,
+                ParentId = fazKaba.Id,
+                AssignedEmployeeId = emp3
+            };
+            var grpKat = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "1.3 Kat İmalatları (Kolon-Kiriş)",
+                StartDate = new DateTime(2026, 11, 15),
+                EndDate = new DateTime(2026, 12, 25),
+                ProgressPercentage = 49,
+                Status = ProjectTaskStatus.DevamEdiyor,
+                ParentId = fazKaba.Id,
+                AssignedEmployeeId = emp1
+            };
+            var grpTesisat = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "3.1 Elektrik ve Mekanik Tesisat",
+                StartDate = new DateTime(2027, 1, 10),
+                EndDate = new DateTime(2027, 2, 28),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = fazInce.Id,
+                AssignedEmployeeId = emp4
+            };
+            var grpBoya = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "3.2 Sıva, Seramik ve Boya İşleri",
+                StartDate = new DateTime(2027, 3, 1),
+                EndDate = new DateTime(2027, 4, 30),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = fazInce.Id,
+                AssignedEmployeeId = emp3
+            };
+
+            await context.ProjectTasks.AddRangeAsync(grpHafriyat, grpTemel, grpKat, grpTesisat, grpBoya);
+            await context.SaveChangesAsync();
+
+            // Seviye 3: Yaprak Görevler (Bağımlılıklar + En az 2 Gecikmiş Görev)
+            var tKazı = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Kazı ve İksa İşleri",
+                StartDate = new DateTime(2026, 9, 1),
+                EndDate = new DateTime(2026, 9, 25),
+                ProgressPercentage = 100,
+                Status = ProjectTaskStatus.Tamamlandi,
+                ParentId = grpHafriyat.Id,
+                AssignedEmployeeId = emp2
+            };
+            await context.ProjectTasks.AddAsync(tKazı);
+            await context.SaveChangesAsync();
+
+            var tGrobeton = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Grobeton ve Temel Yalıtımı",
+                StartDate = new DateTime(2026, 9, 26),
+                EndDate = new DateTime(2026, 10, 10),
+                ProgressPercentage = 100,
+                Status = ProjectTaskStatus.Tamamlandi,
+                ParentId = grpHafriyat.Id,
+                PredecessorId = tKazı.Id,
+                AssignedEmployeeId = emp2
+            };
+            await context.ProjectTasks.AddAsync(tGrobeton);
+            await context.SaveChangesAsync();
+
+            var tTemelDonati = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Radye Temel Donatı Montajı",
+                StartDate = new DateTime(2026, 10, 11),
+                EndDate = new DateTime(2026, 10, 31),
+                ProgressPercentage = 100,
+                Status = ProjectTaskStatus.Tamamlandi,
+                ParentId = grpTemel.Id,
+                PredecessorId = tGrobeton.Id,
+                AssignedEmployeeId = emp3
+            };
+            await context.ProjectTasks.AddAsync(tTemelDonati);
+            await context.SaveChangesAsync();
+
+            // Gecikmiş Görev 1: Bitiş 2026-11-20, İlerleme %85
+            var tTemelBeton = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Radye Temel Beton Dökümü",
+                Description = "Hava muhalefeti nedeniyle kısmi gecikme",
+                StartDate = new DateTime(2026, 11, 1),
+                EndDate = new DateTime(2026, 11, 20),
+                ProgressPercentage = 85,
+                Status = ProjectTaskStatus.DevamEdiyor,
+                ParentId = grpTemel.Id,
+                PredecessorId = tTemelDonati.Id,
+                AssignedEmployeeId = emp3
+            };
+
+            // Gecikmiş Görev 2: Bitiş 2026-11-30, İlerleme %60
+            var tZeminKolon = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Zemin Kat Kolon ve Kiriş İmalatı",
+                StartDate = new DateTime(2026, 11, 15),
+                EndDate = new DateTime(2026, 11, 30),
+                ProgressPercentage = 60,
+                Status = ProjectTaskStatus.DevamEdiyor,
+                ParentId = grpKat.Id,
+                AssignedEmployeeId = emp1
+            };
+
+            var tBirinciKat = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "1. Kat Döşeme Kalıp ve Beton",
+                StartDate = new DateTime(2026, 12, 1),
+                EndDate = new DateTime(2026, 12, 25),
+                ProgressPercentage = 40,
+                Status = ProjectTaskStatus.DevamEdiyor,
+                ParentId = grpKat.Id,
+                AssignedEmployeeId = emp1
+            };
+
+            var tCelikCati = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Çelik Çatı Konstrüksiyon Montajı",
+                StartDate = new DateTime(2026, 12, 26),
+                EndDate = new DateTime(2027, 1, 20),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = fazCati.Id,
+                PredecessorId = tBirinciKat.Id,
+                AssignedEmployeeId = emp2
+            };
+
+            var tCatiYalitim = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Çatı Isı ve Su Yalıtımı",
+                StartDate = new DateTime(2027, 1, 21),
+                EndDate = new DateTime(2027, 2, 15),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = fazCati.Id,
+                AssignedEmployeeId = emp2
+            };
+
+            var tElektrik = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Elektrik Kablolama ve Pano Altyapısı",
+                StartDate = new DateTime(2027, 1, 10),
+                EndDate = new DateTime(2027, 2, 10),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = grpTesisat.Id,
+                AssignedEmployeeId = emp4
+            };
+
+            var tMekanik = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Mekanik Sıhhi ve Yangın Tesisatı",
+                StartDate = new DateTime(2027, 1, 20),
+                EndDate = new DateTime(2027, 2, 28),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = grpTesisat.Id,
+                AssignedEmployeeId = emp4
+            };
+
+            var tSiva = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "İç Cephe Alçı Sıva İşleri",
+                StartDate = new DateTime(2027, 3, 1),
+                EndDate = new DateTime(2027, 3, 30),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = grpBoya.Id,
+                AssignedEmployeeId = emp3
+            };
+
+            var tBoya = new ProjectTask
+            {
+                ProjectId = project2Entity.Id,
+                Title = "Seramik ve İç Cephe Boya İşleri",
+                StartDate = new DateTime(2027, 4, 1),
+                EndDate = new DateTime(2027, 4, 30),
+                ProgressPercentage = 0,
+                Status = ProjectTaskStatus.Baslamadi,
+                ParentId = grpBoya.Id,
+                AssignedEmployeeId = emp3
+            };
+
+            await context.ProjectTasks.AddRangeAsync(
+                tTemelBeton, tZeminKolon, tBirinciKat, tCelikCati, tCatiYalitim,
+                tElektrik, tMekanik, tSiva, tBoya);
+            await context.SaveChangesAsync();
+        }
     }
 }

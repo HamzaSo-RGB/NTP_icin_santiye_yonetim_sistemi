@@ -122,6 +122,22 @@ dotnet run --project src/SantiyeYS.UI
 
 ---
 
+## 📋 Faz 3-A: Görev Yönetimi Servisi (WBS) ve Birim Testleri
+
+- **Görev Servisi (`ITaskService` / `TaskService`)**: Aktif projeye göre görev listeleme, hiyerarşik görev yapısı (`ParentId`), öncül-ardıl bağımlılığı (`PredecessorId`), süre/durum/gecikme günü hesaplamaları (`TaskDto`).
+- **İş Kuralları**:
+  - Görev adı zorunlu, bitiş >= başlangıç, ilerleme 0–100 arası, alt görev ilk eklemede üst görev tarih aralığı dışına taşamaz, ardıl başlangıcı öncül bitişinden önce olamaz.
+  - Döngüsel üst görev veya döngüsel bağımlılık engellenir.
+  - **Rollup Hesaplama**: Alt görevi bulunan üst görevlerin tarihleri (`Min(StartDate)`, `Max(EndDate)`) ve süre ağırlıklı ortalama ilerleme yüzdesi otomatik hesaplanır; alt görevler silindiğinde veya güncellendiğinde üst zincir yeniden hesaplanır.
+  - **Kademeli Soft Delete**: Üst görev silindiğinde tüm alt görevleri transaction içinde birlikte mantıksal olarak silinir.
+  - **Yetki**: Yalnızca `Admin`, `ProjeMuduru` ve `SantiyeSefi` görev yazma/silme işlemi yapabilir.
+- **Birim Testleri (`SantiyeYS.Tests`)**: EF Core InMemory ve xUnit ile yazılan 13 birim testi (`TaskServiceTests`) tüm iş kurallarını ve yetkilendirmeyi doğrular. Çalıştırmak için:
+  ```bash
+  dotnet test SantiyeYS.slnx
+  ```
+
+---
+
 ## 🔑 Demo Kullanıcı Giriş Bilgileri
 
 Tüm demo kullanıcıların parolaları **PBKDF2** algoritması ile hash'lenmiş ve tuzlanmıştır (salt). Veritabanında hiçbir parola düz metin olarak tutulmaz.

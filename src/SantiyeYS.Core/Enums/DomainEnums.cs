@@ -63,7 +63,10 @@ public enum AttendanceStatus
     Mazeretli = 3,
     YillikIzin = 4,
     Raporlu = 5,
-    HaftaTatili = 6
+    HaftaTatili = 6,
+    YarimGun = 7,
+    Izinli = 8,
+    ResmiTatil = 9
 }
 
 /// <summary>

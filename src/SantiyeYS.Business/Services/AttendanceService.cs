@@ -61,7 +61,7 @@ public class AttendanceService : IAttendanceService
             cancellationToken,
             a => a.Employee);
 
-        return records.Select(MapToDto).ToList();
+        return records.Select(a => MapToDto(a)).ToList();
     }
 
     /// <inheritdoc />

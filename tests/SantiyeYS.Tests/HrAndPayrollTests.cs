@@ -153,4 +153,99 @@ public class HrAndPayrollTests
         Assert.Equal(46800m, fixedResult.GrossPay);
         Assert.Equal(46300m, fixedResult.NetPay);
     }
+
+    [Fact]
+    public async Task AdvanceService_ExceedsGrossReturnsWarning_SavesWhenConfirmed()
+    {
+        var (empService, attService, context, session, p1Id, _) = CreateSut(RoleType.Admin);
+        var uow = new UnitOfWork(context);
+        var authz = new AuthorizationService();
+        var advService = new AdvanceService(uow, session, authz, new DailyWagePayrollCalculator());
+
+        var emp = await empService.CreateEmployeeAsync(new CreateEmployeeDto(
+            "Kemal", "Arslan", ValidTckn1, "05334445566", null, null, "Operatör", 1000m, null, p1Id));
+
+        await attService.UpsertAttendanceAsync(new UpsertAttendanceDto(emp.Id, p1Id, DateTime.Today, AttendanceStatus.Geldi));
+
+        // 1 günlük brüt 1000 TL iken 2500 TL avans -> uyarı dönmeli, kaydetmemeli
+        var warnResult = await advService.CreateAdvanceAsync(new CreateAdvanceDto(emp.Id, 2500m, DateTime.Today, "Acil", ConfirmIfExceedsGross: false));
+        Assert.False(warnResult.Saved);
+        Assert.True(warnResult.RequiresConfirmation);
+        Assert.NotNull(warnResult.WarningMessage);
+
+        // Kullanıcı onaylarsa (ConfirmIfExceedsGross: true) kaydetmeli
+        var savedResult = await advService.CreateAdvanceAsync(new CreateAdvanceDto(emp.Id, 2500m, DateTime.Today, "Acil", ConfirmIfExceedsGross: true));
+        Assert.True(savedResult.Saved);
+        Assert.False(savedResult.RequiresConfirmation);
+        Assert.NotNull(savedResult.Advance);
+
+        // Soft delete
+        await advService.DeleteAdvanceAsync(savedResult.Advance!.Id);
+        Assert.Empty(await advService.GetAdvancesAsync(emp.Id));
+    }
+
+    [Fact]
+    public async Task AttendanceService_PassiveEmployee_ThrowsBusinessException()
+    {
+        var (empService, attService, _, _, p1Id, _) = CreateSut(RoleType.Admin);
+        var emp = await empService.CreateEmployeeAsync(new CreateEmployeeDto(
+            "Osman", "Koç", ValidTckn1, "05334445566", null, null, "Usta", 1800m, null, p1Id, null, DateTime.Today.AddDays(-10)));
+
+        await empService.UpdateEmployeeAsync(new UpdateEmployeeDto(
+            emp.Id, emp.FirstName, emp.LastName, emp.IdentityNumber, emp.PhoneNumber,
+            null, null, emp.Title, emp.DailyWage, null, p1Id, null, emp.HireDate, DateTime.Today.AddDays(-1)));
+
+        var ex = await Assert.ThrowsAsync<BusinessException>(() => attService.UpsertAttendanceAsync(
+            new UpsertAttendanceDto(emp.Id, p1Id, DateTime.Today, AttendanceStatus.Geldi)));
+        Assert.Equal("ATTENDANCE_EMPLOYEE_PASSIVE", ex.ErrorCode);
+    }
+
+    [Fact]
+    public async Task PayrollService_CalculatesMonthlyProjectPayroll()
+    {
+        var (empService, attService, context, session, p1Id, _) = CreateSut(RoleType.Admin);
+        var uow = new UnitOfWork(context);
+        var authz = new AuthorizationService();
+        var calc = new DailyWagePayrollCalculator();
+        var advService = new AdvanceService(uow, session, authz, calc);
+        var payrollService = new PayrollService(uow, calc);
+
+        var emp = await empService.CreateEmployeeAsync(new CreateEmployeeDto(
+            "Murat", "Aydın", ValidTckn1, "05334445566", null, null, "Tekniker", 2000m, null, p1Id));
+
+        await attService.UpsertAttendanceAsync(new UpsertAttendanceDto(emp.Id, p1Id, DateTime.Today, AttendanceStatus.Geldi, 2m));
+        await advService.CreateAdvanceAsync(new CreateAdvanceDto(emp.Id, 500m, DateTime.Today));
+
+        var list = await payrollService.CalculateMonthlyPayrollAsync(p1Id, DateTime.Today.Year, DateTime.Today.Month);
+        Assert.Single(list);
+        Assert.Equal(1m, list[0].WorkedDays);
+        Assert.Equal(2m, list[0].OvertimeHours);
+        Assert.Equal(2750m, list[0].GrossPay); // 2000 + 2 * (250 * 1.5)
+        Assert.Equal(500m, list[0].AdvanceDeductions);
+        Assert.Equal(2250m, list[0].NetPay);
+    }
+
+    [Fact]
+    public async Task HrServices_UnauthorizedRoles_ThrowBusinessException()
+    {
+        var (_, _, context, session, p1Id, _) = CreateSut(RoleType.Depocu);
+        var uow = new UnitOfWork(context);
+        var authz = new AuthorizationService();
+
+        var empService = new EmployeeService(uow, session, authz);
+        var attService = new AttendanceService(uow, session, authz);
+        var advService = new AdvanceService(uow, session, authz, new DailyWagePayrollCalculator());
+
+        var empEx = await Assert.ThrowsAsync<BusinessException>(() => empService.CreateEmployeeAsync(
+            new CreateEmployeeDto("A", "B", ValidTckn1, "05321112233", null, null, "Usta", 1500m, null, p1Id)));
+        Assert.Equal("AUTH_FORBIDDEN", empEx.ErrorCode);
+
+        var attEx = await Assert.ThrowsAsync<BusinessException>(() => attService.UpsertAttendanceAsync(
+            new UpsertAttendanceDto(1, p1Id, DateTime.Today, AttendanceStatus.Geldi)));
+        Assert.Equal("AUTH_FORBIDDEN", attEx.ErrorCode);
+
+        var advEx = await Assert.ThrowsAsync<BusinessException>(() => advService.CreateAdvanceAsync(
+            new CreateAdvanceDto(1, 500m, DateTime.Today)));
+        Assert.Equal("AUTH_FORBIDDEN", advEx.ErrorCode);
+    }
 }

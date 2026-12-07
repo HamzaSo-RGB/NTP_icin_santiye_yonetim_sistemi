@@ -79,3 +79,38 @@ public record PayrollSummaryDto(
     decimal AdvanceDeductions,
     decimal NetPay
 );
+
+/// <summary>
+/// Personel avans kaydı görüntüleme DTO'su.
+/// </summary>
+public record AdvanceDto(
+    int Id,
+    int EmployeeId,
+    string EmployeeName,
+    decimal Amount,
+    DateTime RequestDate,
+    DateTime? ApprovalDate,
+    AdvanceStatus Status,
+    string? Description
+);
+
+/// <summary>
+/// Yeni avans talebi oluşturma DTO'su.
+/// </summary>
+public record CreateAdvanceDto(
+    int EmployeeId,
+    decimal Amount,
+    DateTime RequestDate,
+    string? Description = null,
+    bool ConfirmIfExceedsGross = false
+);
+
+/// <summary>
+/// Avans ekleme işlemi sonuç DTO'su (brüt kazanç aşımı uyarısı dahil).
+/// </summary>
+public record AdvanceOperationResultDto(
+    bool Saved,
+    bool RequiresConfirmation,
+    string? WarningMessage,
+    AdvanceDto? Advance
+);

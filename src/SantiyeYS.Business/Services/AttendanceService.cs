@@ -44,11 +44,16 @@ public class AttendanceService : IAttendanceService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ISessionContext _sessionContext;
+    private readonly IAuthorizationService? _authorizationService;
 
-    public AttendanceService(IUnitOfWork unitOfWork, ISessionContext sessionContext)
+    public AttendanceService(
+        IUnitOfWork unitOfWork,
+        ISessionContext sessionContext,
+        IAuthorizationService? authorizationService = null)
     {
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _sessionContext = sessionContext ?? throw new ArgumentNullException(nameof(sessionContext));
+        _authorizationService = authorizationService;
     }
 
     /// <inheritdoc />
@@ -276,6 +281,15 @@ public class AttendanceService : IAttendanceService
 
     private void ValidateDateAndOvertime(DateTime targetDate, decimal overtimeHours)
     {
+        if (_sessionContext.CurrentRole is { } currentRole &&
+            _authorizationService != null &&
+            !_authorizationService.CanManageAttendance(currentRole))
+        {
+            throw new BusinessException(
+                "Bu işlem için yetkiniz bulunmamaktadır. Yalnızca Admin, Proje Müdürü ve Şantiye Şefi puantaj girişi yapabilir.",
+                "AUTH_FORBIDDEN");
+        }
+
         if (targetDate > DateTime.Today)
         {
             throw new BusinessException("Gelecek bir tarihe puantaj girişi yapılamaz.", "ATTENDANCE_FUTURE_DATE");

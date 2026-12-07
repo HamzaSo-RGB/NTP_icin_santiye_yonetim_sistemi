@@ -44,13 +44,20 @@ public interface IEmployeeService
 public partial class EmployeeService : IEmployeeService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ISessionContext? _sessionContext;
+    private readonly IAuthorizationService? _authorizationService;
 
     [GeneratedRegex(@"^(\+90|0)?5\d{9}$|^(\+90|0)?\d{10}$")]
     private static partial Regex TurkishPhoneRegex();
 
-    public EmployeeService(IUnitOfWork unitOfWork)
+    public EmployeeService(
+        IUnitOfWork unitOfWork,
+        ISessionContext? sessionContext = null,
+        IAuthorizationService? authorizationService = null)
     {
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _sessionContext = sessionContext;
+        _authorizationService = authorizationService;
     }
 
     /// <inheritdoc />
@@ -94,6 +101,7 @@ public partial class EmployeeService : IEmployeeService
     /// <inheritdoc />
     public async Task<EmployeeDto> CreateEmployeeAsync(CreateEmployeeDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         DateTime hireDate = (dto.HireDate ?? DateTime.Today).Date;
 
         await ValidateEmployeeAsync(
@@ -137,6 +145,7 @@ public partial class EmployeeService : IEmployeeService
     /// <inheritdoc />
     public async Task<EmployeeDto> UpdateEmployeeAsync(UpdateEmployeeDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var employee = await _unitOfWork.Repository<Employee>().GetByIdAsync(dto.Id, cancellationToken);
         if (employee == null)
         {
@@ -181,6 +190,7 @@ public partial class EmployeeService : IEmployeeService
     /// <inheritdoc />
     public async Task DeleteEmployeeAsync(int id, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var employee = await _unitOfWork.Repository<Employee>().GetByIdAsync(id, cancellationToken);
         if (employee == null)
         {
@@ -189,6 +199,18 @@ public partial class EmployeeService : IEmployeeService
 
         _unitOfWork.Repository<Employee>().Delete(employee);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    private void EnsureManagePermission()
+    {
+        if (_sessionContext?.CurrentRole is { } role &&
+            _authorizationService != null &&
+            !_authorizationService.CanManageEmployeesAndAdvances(role))
+        {
+            throw new BusinessException(
+                "Bu işlem için yetkiniz bulunmamaktadır. Yalnızca Admin ve Proje Müdürü personel ekleyebilir, düzenleyebilir veya silebilir.",
+                "AUTH_FORBIDDEN");
+        }
     }
 
     private async Task ValidateEmployeeAsync(

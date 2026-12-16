@@ -147,6 +147,18 @@ dotnet run --project src/SantiyeYS.UI
 
 ---
 
+## 🏗️ Faz 5-A: Taşeron, Sözleşme ve Hakediş Yönetimi
+
+- **Taşeron Yönetimi (`ISubcontractorService` / `TurkishTaxNumberValidator`)**: Firma adı ve 10 haneli resmi Vergi Kimlik No doğrulaması ile benzersizlik kontrolü; aktif sözleşmesi veya personeli olan taşeron silinmez, pasife alınır.
+- **Sözleşme ve Poz Kalemleri (`IContractService`)**: `Contract` ve `ContractItem` (poz no, tanım, birim, miktar, birim fiyat); toplam sözleşme bedeli kalemlerden otomatik hesaplanır. Onaylı hakedişi olan aktif sözleşmenin kalemleri silinemez ve birim fiyatı değiştirilemez.
+- **Hakediş ve Kesinti Stratejisi (`IProgressPaymentService` / `IDeductionRule`)**:
+  - Sözleşme bazlı kümülatif metraj takibi (aşım ve geriye gidiş engeli).
+  - Durum akışı: `Taslak -> İncelemede -> Onaylandı -> Ödendi` (geri dönüş yalnızca `İncelemede -> Taslak`).
+  - `IDeductionRule` stratejileri: Teminat Kesintisi, Avans Mahsubu, Damga Vergisi (binde 9,48), opsiyonel Stopaj ve KDV (%20). Tüm oranlar `ProgressPaymentRates` sınıfında toplanmıştır *(örnek oranlardır, yürürlükteki mevzuata göre güncellenmelidir)*.
+  - Yetki: `Admin` ve `ProjeMuduru` onaylar/ödendi işaretler; `SantiyeSefi` taslak oluşturup metraj girebilir.
+
+---
+
 ## 🔑 Demo Kullanıcı Giriş Bilgileri
 
 Tüm demo kullanıcıların parolaları **PBKDF2** algoritması ile hash'lenmiş ve tuzlanmıştır (salt). Veritabanında hiçbir parola düz metin olarak tutulmaz.

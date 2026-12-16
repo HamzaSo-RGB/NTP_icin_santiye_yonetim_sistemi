@@ -8,6 +8,7 @@ using SantiyeYS.Core.Entities;
 using SantiyeYS.Core.Enums;
 using SantiyeYS.Data.Context;
 using SantiyeYS.Data.Repositories;
+using SantiyeYS.Data.Seed;
 
 namespace SantiyeYS.Tests;
 
@@ -247,5 +248,35 @@ public class HrAndPayrollTests
         var advEx = await Assert.ThrowsAsync<BusinessException>(() => advService.CreateAdvanceAsync(
             new CreateAdvanceDto(1, 500m, DateTime.Today)));
         Assert.Equal("AUTH_FORBIDDEN", advEx.ErrorCode);
+    }
+
+    [Fact]
+    public async Task DataSeeder_SeedsIdempotentlyWithoutDuplicatingRecords()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+
+        using var context = new AppDbContext(options);
+
+        await DataSeeder.SeedAsync(context);
+
+        int empCount1 = await context.Employees.CountAsync();
+        int subEmpCount1 = await context.Employees.CountAsync(e => e.SubcontractorId != null);
+        int attCount1 = await context.Attendances.CountAsync();
+        int advCount1 = await context.Advances.CountAsync();
+
+        Assert.True(empCount1 >= 20);
+        Assert.True(subEmpCount1 > 0);
+        Assert.True(attCount1 > 0);
+        Assert.Equal(6, advCount1);
+
+        // İkinci kez çalıştırıldığında kayıtlar çoğalmamalı
+        await DataSeeder.SeedAsync(context);
+
+        Assert.Equal(empCount1, await context.Employees.CountAsync());
+        Assert.Equal(attCount1, await context.Attendances.CountAsync());
+        Assert.Equal(advCount1, await context.Advances.CountAsync());
     }
 }

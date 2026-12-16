@@ -26,6 +26,13 @@ public static class DependencyInjection
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
+        services.AddScoped<ISubcontractorService, SubcontractorService>();
+        services.AddScoped<IContractService, ContractService>();
+        services.AddScoped<IProgressPaymentService, ProgressPaymentService>();
+        services.AddScoped<IDeductionRule, RetentionDeductionRule>();
+        services.AddScoped<IDeductionRule, AdvanceDeductionRule>();
+        services.AddScoped<IDeductionRule, StampTaxDeductionRule>();
+        services.AddScoped<IDeductionRule, WithholdingTaxDeductionRule>();
         services.AddScoped<IMaterialService, MaterialService>();
         services.AddScoped<IStockService, StockService>();
 

@@ -65,16 +65,18 @@ internal static class Program
         {
             using var scope = serviceProvider.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-            if (dbContext.Database.CanConnect())
-            {
-                dbContext.Database.Migrate();
-                DataSeeder.SeedAsync(dbContext).GetAwaiter().GetResult();
-            }
+            dbContext.Database.Migrate();
+            DataSeeder.SeedAsync(dbContext).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
             ExceptionHandler.LogException(ex, "Veritabanı başlangıç migration/seed hatası");
+            DevExpress.XtraEditors.XtraMessageBox.Show(
+                "Veritabanına bağlanılamadı. Lütfen SQL Server LocalDB servisinin çalıştığından ve bağlantı ayarlarının doğru olduğundan emin olunuz.",
+                "Veritabanı Bağlantı Hatası",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+            return;
         }
 
         // Giriş ve Ana Pencere döngüsü (Çıkış yapıldığında tekrar giriş ekranı açılır)

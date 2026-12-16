@@ -29,6 +29,16 @@ public static class ExceptionHandler
 
         LogException(exception, contextMessage);
 
+        if (IsDatabaseConnectionException(exception))
+        {
+            XtraMessageBox.Show(
+                "Veritabanına bağlanılamadı. Lütfen SQL Server LocalDB servisinin çalıştığından emin olunuz.",
+                "Veritabanı Bağlantı Hatası",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+            return;
+        }
+
         XtraMessageBox.Show(
             "Beklenmeyen bir sistem hatası oluştu. Lütfen işleminizi tekrar deneyiniz veya sistem yöneticinize başvurunuz.",
             "Sistem Hatası",
@@ -56,5 +66,19 @@ public static class ExceptionHandler
         {
             // Log yazma hatası uygulamayı durdurmamalıdır
         }
+    }
+
+    private static bool IsDatabaseConnectionException(Exception ex)
+    {
+        Exception? current = ex;
+        while (current != null)
+        {
+            if (current.GetType().Name == "SqlException")
+            {
+                return true;
+            }
+            current = current.InnerException;
+        }
+        return false;
     }
 }

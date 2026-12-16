@@ -32,6 +32,7 @@ public class AppDbContext : DbContext
     // Taşeron ve Hakediş
     public DbSet<Subcontractor> Subcontractors => Set<Subcontractor>();
     public DbSet<Contract> Contracts => Set<Contract>();
+    public DbSet<ContractItem> ContractItems => Set<ContractItem>();
     public DbSet<ProgressPayment> ProgressPayments => Set<ProgressPayment>();
     public DbSet<ProgressPaymentItem> ProgressPaymentItems => Set<ProgressPaymentItem>();
 

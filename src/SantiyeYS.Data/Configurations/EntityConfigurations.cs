@@ -232,6 +232,30 @@ public class ProgressPaymentItemConfiguration : IEntityTypeConfiguration<Progres
             .WithMany(p => p.Items)
             .HasForeignKey(x => x.ProgressPaymentId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.ContractItem)
+            .WithMany()
+            .HasForeignKey(x => x.ContractItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class ContractItemConfiguration : IEntityTypeConfiguration<ContractItem>
+{
+    public void Configure(EntityTypeBuilder<ContractItem> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.PozNo).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(250).IsRequired();
+        builder.Property(x => x.Unit).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Quantity).HasPrecision(18, 2);
+        builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
+        builder.Property(x => x.TotalPrice).HasPrecision(18, 2);
+
+        builder.HasOne(x => x.Contract)
+            .WithMany(c => c.Items)
+            .HasForeignKey(x => x.ContractId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

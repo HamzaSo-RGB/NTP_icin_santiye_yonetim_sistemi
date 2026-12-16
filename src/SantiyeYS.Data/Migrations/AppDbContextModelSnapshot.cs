@@ -307,6 +307,60 @@ namespace SantiyeYS.Data.Migrations
                     b.ToTable("Contracts");
                 });
 
+            modelBuilder.Entity("SantiyeYS.Core.Entities.ContractItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ContractId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PozNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractId");
+
+                    b.ToTable("ContractItems");
+                });
+
             modelBuilder.Entity("SantiyeYS.Core.Entities.DailyReport", b =>
                 {
                     b.Property<int>("Id")
@@ -855,6 +909,10 @@ namespace SantiyeYS.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("AdvanceDeduction")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("ContractId")
                         .HasColumnType("int");
 
@@ -896,6 +954,18 @@ namespace SantiyeYS.Data.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("VatRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("WithholdingRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ContractId");
@@ -915,8 +985,15 @@ namespace SantiyeYS.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ContractItemId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<decimal>("CumulativeQuantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -925,6 +1002,13 @@ namespace SantiyeYS.Data.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<string>("PozNo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("PreviousCumulativeQuantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProgressPaymentId")
                         .HasColumnType("int");
@@ -950,6 +1034,8 @@ namespace SantiyeYS.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ContractItemId");
 
                     b.HasIndex("ProgressPaymentId");
 
@@ -1661,6 +1747,9 @@ namespace SantiyeYS.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -1923,6 +2012,17 @@ namespace SantiyeYS.Data.Migrations
                     b.Navigation("Subcontractor");
                 });
 
+            modelBuilder.Entity("SantiyeYS.Core.Entities.ContractItem", b =>
+                {
+                    b.HasOne("SantiyeYS.Core.Entities.Contract", "Contract")
+                        .WithMany("Items")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Contract");
+                });
+
             modelBuilder.Entity("SantiyeYS.Core.Entities.DailyReport", b =>
                 {
                     b.HasOne("SantiyeYS.Core.Entities.User", "PreparedByUser")
@@ -2067,11 +2167,18 @@ namespace SantiyeYS.Data.Migrations
 
             modelBuilder.Entity("SantiyeYS.Core.Entities.ProgressPaymentItem", b =>
                 {
+                    b.HasOne("SantiyeYS.Core.Entities.ContractItem", "ContractItem")
+                        .WithMany()
+                        .HasForeignKey("ContractItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SantiyeYS.Core.Entities.ProgressPayment", "ProgressPayment")
                         .WithMany("Items")
                         .HasForeignKey("ProgressPaymentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ContractItem");
 
                     b.Navigation("ProgressPayment");
                 });
@@ -2320,6 +2427,8 @@ namespace SantiyeYS.Data.Migrations
 
             modelBuilder.Entity("SantiyeYS.Core.Entities.Contract", b =>
                 {
+                    b.Navigation("Items");
+
                     b.Navigation("ProgressPayments");
                 });
 

@@ -72,11 +72,23 @@ internal static class Program
         catch (Exception ex)
         {
             ExceptionHandler.LogException(ex, "Veritabanı başlangıç migration/seed hatası");
-            DevExpress.XtraEditors.XtraMessageBox.Show(
-                "Veritabanına bağlanılamadı. Lütfen SQL Server LocalDB servisinin çalıştığından ve bağlantı ayarlarının doğru olduğundan emin olunuz.",
-                "Veritabanı Bağlantı Hatası",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+
+            if (ExceptionHandler.IsDatabaseConnectionException(ex))
+            {
+                DevExpress.XtraEditors.XtraMessageBox.Show(
+                    "Veritabanına bağlanılamadı. Lütfen SQL Server LocalDB servisinin çalıştığından ve bağlantı ayarlarının doğru olduğundan emin olunuz.",
+                    "Veritabanı Bağlantı Hatası",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            else
+            {
+                DevExpress.XtraEditors.XtraMessageBox.Show(
+                    "Başlangıç verileri yüklenirken hata oluştu, ayrıntı log dosyasında.",
+                    "Başlangıç Verisi Hatası",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
             return;
         }
 

@@ -151,9 +151,40 @@ dotnet run --project src/SantiyeYS.UI
 
 - **Personel Yönetimi (`IEmployeeService` / `TurkishIdentityValidator`)**: 11 haneli resmi T.C. Kimlik No doğrulaması ve benzersizlik, telefon formatı, yevmiye > 0, gelecek tarih engeli, işten çıkış >= işe giriş, şantiye ve opsiyonel taşeron bağlantısı. İşten çıkış tarihi olan personel pasif sayılır.
 - **Puantaj Yönetimi (`IAttendanceService`)**: Aynı personel+gün için tekil kayıt (upsert), gelecek tarih ve pasif personel engeli, fazla mesai 0–12 saat, geçmiş ay kayıtlarında sadece `Admin` ve `ProjeMuduru` yetkisi, tek transaction'da toplu `Geldi` / toplu durum güncelleme ve N+1 sorgusuz aylık personel x gün matrisi (`GetMonthlyMatrixAsync`).
+- **Puantaj Arayüzü (`AttendanceModuleControl`)**: Şantiye/ay seçicili personel-gün matrisi, renklendirilmiş durum kısaltmaları, çift tıklamayla durum/mesai düzenleme, toplu gün doldurma, aylık gün/mesai toplamları ve Excel aktarımı. Yetkisiz roller salt okunur görüntüler.
 - **Avans Yönetimi (`IAdvanceService`)**: Tutar > 0, gelecek tarih ve pasif personel engeli; ay içi toplam avans mevcut brüt kazancı aşarsa engelleme yerine onay uyarısı (`AdvanceOperationResultDto`) döndürür.
+- **Avans Arayüzü (`AdvanceControl`)**: Aktif şantiyeye göre avans listesi, yetkili kullanıcı için ekleme/silme ve Excel aktarımı. Brüt kazanç aşımında kullanıcıdan "Yine de kaydet" onayı alınır.
+- **Hakediş Özeti (`PayrollSummaryControl`)**: Aktif şantiye ve aya göre personel başına çalışılan gün, mesai, brüt, avans ve net tutarları; toplam satırı ve Excel aktarımı.
 - **Hakediş Stratejisi (`IPayrollService` / `IPayrollCalculator`)**: Strateji deseni ile `DailyWagePayrollCalculator` (günlük yevmiye + %50 zamlı fazla mesai - avanslar) ve `MonthlyFixedPayrollCalculator` (aylık sabit maaş) hesaplamaları.
 - **Yetkilendirme**: Personel ve avans yazma işlemleri `Admin` / `ProjeMuduru`; puantaj işlemleri `Admin` / `ProjeMuduru` / `SantiyeSefi` yetkisindedir.
+
+---
+
+## 🏗️ Faz 5-A: Taşeron, Sözleşme ve Hakediş Yönetimi
+
+- **Taşeron Yönetimi (`ISubcontractorService` / `TurkishTaxNumberValidator`)**: Firma adı ve 10 haneli resmi Vergi Kimlik No doğrulaması ile benzersizlik kontrolü; aktif sözleşmesi veya personeli olan taşeron silinmez, pasife alınır.
+- **Sözleşme ve Poz Kalemleri (`IContractService`)**: `Contract` ve `ContractItem` (poz no, tanım, birim, miktar, birim fiyat); toplam sözleşme bedeli kalemlerden otomatik hesaplanır. Onaylı hakedişi olan aktif sözleşmenin kalemleri silinemez ve birim fiyatı değiştirilemez.
+- **Hakediş ve Kesinti Stratejisi (`IProgressPaymentService` / `IDeductionRule`)**:
+  - Sözleşme bazlı kümülatif metraj takibi (aşım ve geriye gidiş engeli).
+  - Durum akışı: `Taslak -> İncelemede -> Onaylandı -> Ödendi` (geri dönüş yalnızca `İncelemede -> Taslak`).
+  - `IDeductionRule` stratejileri: Teminat Kesintisi, Avans Mahsubu, Damga Vergisi (binde 9,48), opsiyonel Stopaj ve KDV (%20). Tüm oranlar `ProgressPaymentRates` sınıfında toplanmıştır *(örnek oranlardır, yürürlükteki mevzuata göre güncellenmelidir)*.
+  - Yetki: `Admin` ve `ProjeMuduru` onaylar/ödendi işaretler; `SantiyeSefi` taslak oluşturup metraj girebilir.
+- **Modül Arayüzleri**: Taşeron listesi, sözleşme ve alt poz kalemleri, hakediş kümülatif metrajı, kesinti/net özeti ve duruma göre iş akışı düğmeleri Ribbon üzerinden açılır. Ekranlar servis katmanını kullanır; yetkisiz işlemler devre dışı bırakılır ve her modül tek sekme olarak açılır.
+
+## 📦 Faz 5-B: Malzeme, Depo ve Stok Yönetimi
+
+- **Malzeme ve Depo Servisleri**: `IMaterialService`, `IWarehouseService` ve `IStockService` üzerinden malzeme/depo CRUD, stok hareketi ve depo bazlı anlık stok bakiyesi sunulur. Referanslı malzeme ve hareketi olan depolar silinemez.
+- **Stok İş Kuralları**: Miktar pozitif olmalı; çıkış ve transfer mevcut stoğu aşamaz; transfer kaynak ve hedef depoları farklı olmalı ve aynı şantiyede bulunmalıdır. Yazma işlemleri Admin, Proje Müdürü ve Depocu rollerine açıktır.
+- **Arayüz**: Malzeme kataloğu, depo yönetimi ve depo bazlı stok durumu/hareket ekranları; filtre, arama, gruplama ve Excel aktarımı içerir. Minimum stok altı bakiyeler kırmızı vurgulanır. Ribbon, Depocu rolünde de görünür.
+- **Seed**: Katalog, depolar ve örnek stok hareketleri tablo bazında boşsa yüklenir; depo kayıtları stok hareketlerinden önce kaydedilir.
+
+## 🛒 Faz 5-C: Satın Alma ve Teslim Alma
+
+- **Servisler**: `ISupplierService`, `IPurchaseRequestService` ve `IPurchaseOrderService`; tedarikçi CRUD, talep durumu geçişleri, onaylı talebi siparişe dönüştürme ve kısmi teslimatı yönetir.
+- **Talep Akışı**: `Taslak -> Onay Bekliyor -> Onaylandı/Reddedildi`; yalnızca onaylanmış talep siparişe çevrilebilir. Geçersiz geçişler `BusinessException` üretir.
+- **Sipariş ve Teslimat**: Sipariş durumu açık, kısmen teslim, tamamlandı veya iptal olabilir. Teslim miktarı sipariş miktarını aşamaz; her teslimat depo ve proje bağlantılı otomatik stok giriş hareketi oluşturur.
+- **Tedarikçi Doğrulama**: Girilen vergi numarası mevcut `TurkishTaxNumberValidator` ile doğrulanır; sipariş ilişkisi bulunan tedarikçi silinemez.
+- **Arayüz ve Seed**: Talepler ve sipariş modülleri Ribbon üzerinden açılır; sipariş ekranından teslim alma ve tedarikçi yönetimi pencerelerine erişilir. Tablolar filtre, arama, gruplama ve Excel aktarımı sunar. Seed'de 4 tedarikçi, 5 talep, 3 sipariş ve bir kısmi teslimat bulunur.
 
 ---
 

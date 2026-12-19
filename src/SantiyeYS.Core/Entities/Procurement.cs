@@ -38,7 +38,7 @@ public class PurchaseRequest : BaseEntity
     /// <summary>
     /// Talep onay durumu.
     /// </summary>
-    public PurchaseRequestStatus Status { get; set; } = PurchaseRequestStatus.Beklemede;
+    public PurchaseRequestStatus Status { get; set; } = PurchaseRequestStatus.Taslak;
 
     /// <summary>
     /// Talep açıklaması ve gerekçesi.

@@ -48,6 +48,11 @@ public class Subcontractor : BaseEntity
     /// </summary>
     public string? Address { get; set; }
 
+    /// <summary>
+    /// Taşeronun aktiflik durumu.
+    /// </summary>
+    public bool IsActive { get; set; } = true;
+
     // İlişkiler
     public virtual ICollection<Employee> Employees { get; set; } = new List<Employee>();
     public virtual ICollection<Contract> Contracts { get; set; } = new List<Contract>();
@@ -106,7 +111,24 @@ public class Contract : BaseEntity
     /// </summary>
     public decimal RetentionRate { get; set; } = 5;
 
+    public virtual ICollection<ContractItem> Items { get; set; } = new List<ContractItem>();
     public virtual ICollection<ProgressPayment> ProgressPayments { get; set; } = new List<ProgressPayment>();
+}
+
+/// <summary>
+/// Taşeron sözleşmesi iş kalemi (Poz).
+/// </summary>
+public class ContractItem : BaseEntity
+{
+    public int ContractId { get; set; }
+    public virtual Contract Contract { get; set; } = null!;
+
+    public string PozNo { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Unit { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal TotalPrice { get; set; }
 }
 
 /// <summary>
@@ -158,6 +180,26 @@ public class ProgressPayment : BaseEntity
     public decimal NetAmount { get; set; }
 
     /// <summary>
+    /// Avans mahsup tutarı (TL).
+    /// </summary>
+    public decimal AdvanceDeduction { get; set; }
+
+    /// <summary>
+    /// Opsiyonel stopaj oranı (%).
+    /// </summary>
+    public decimal WithholdingRate { get; set; }
+
+    /// <summary>
+    /// KDV oranı (%).
+    /// </summary>
+    public decimal VatRate { get; set; } = 20m;
+
+    /// <summary>
+    /// Hesaplanan KDV tutarı (TL).
+    /// </summary>
+    public decimal VatAmount { get; set; }
+
+    /// <summary>
     /// Hakediş durumu.
     /// </summary>
     public ProgressPaymentStatus Status { get; set; } = ProgressPaymentStatus.Taslak;
@@ -180,12 +222,33 @@ public class ProgressPaymentItem : BaseEntity
     public virtual ProgressPayment ProgressPayment { get; set; } = null!;
 
     /// <summary>
+    /// İlgili sözleşme iş kalemi ID.
+    /// </summary>
+    public int? ContractItemId { get; set; }
+    public virtual ContractItem? ContractItem { get; set; }
+
+    /// <summary>
+    /// Poz numarası.
+    /// </summary>
+    public string? PozNo { get; set; }
+
+    /// <summary>
     /// İmalat / İş kalemi tanımı.
     /// </summary>
     public string Description { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gerçekleştirilen metraj / miktar.
+    /// Önceki onaylı kümülatif metraj.
+    /// </summary>
+    public decimal PreviousCumulativeQuantity { get; set; }
+
+    /// <summary>
+    /// Bu hakedişteki toplam kümülatif metraj.
+    /// </summary>
+    public decimal CumulativeQuantity { get; set; }
+
+    /// <summary>
+    /// Gerçekleştirilen metraj / miktar (Bu dönem).
     /// </summary>
     public decimal Quantity { get; set; }
 

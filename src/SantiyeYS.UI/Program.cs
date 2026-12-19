@@ -58,6 +58,17 @@ internal static class Program
         services.AddTransient<ProjectListControl>();
         services.AddTransient<TaskModuleControl>();
         services.AddTransient<EmployeeListControl>();
+        services.AddTransient<AttendanceModuleControl>();
+        services.AddTransient<AdvanceControl>();
+        services.AddTransient<PayrollSummaryControl>();
+        services.AddTransient<SubcontractorModuleControl>();
+        services.AddTransient<ContractModuleControl>();
+        services.AddTransient<ProgressPaymentModuleControl>();
+        services.AddTransient<MaterialModuleControl>();
+        services.AddTransient<WarehouseModuleControl>();
+        services.AddTransient<StockModuleControl>();
+        services.AddTransient<PurchaseRequestModuleControl>();
+        services.AddTransient<PurchaseOrderModuleControl>();
 
         var serviceProvider = services.BuildServiceProvider();
 

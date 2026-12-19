@@ -33,9 +33,34 @@ public interface IAuthorizationService
     bool CanManageEmployeesAndAdvances(RoleType role);
 
     /// <summary>
+    /// Belirtilen rolün taşeron ve sözleşme yönetimi yetkisi olup olmadığını döner.
+    /// </summary>
+    bool CanManageSubcontractorsAndContracts(RoleType role);
+
+    /// <summary>
+    /// Belirtilen rolün malzeme, depo ve stok yönetimi yetkisi olup olmadığını döner.
+    /// </summary>
+    bool CanManageInventory(RoleType role);
+
+    /// <summary>
+    /// Belirtilen rolün satın alma taleplerini onaylama/reddetme yetkisini döner.
+    /// </summary>
+    bool CanApprovePurchaseRequests(RoleType role);
+
+    /// <summary>
     /// Belirtilen rolün puantaj girişi/güncelleme yetkisi olup olmadığını döner (Admin, Proje Müdürü, Şantiye Şefi).
     /// </summary>
     bool CanManageAttendance(RoleType role);
+
+    /// <summary>
+    /// Hakediş taslağı oluşturma ve metraj girme yetkisi (Admin, Proje Müdürü, Şantiye Şefi).
+    /// </summary>
+    bool CanCreateOrEditProgressPayment(RoleType role);
+
+    /// <summary>
+    /// Hakediş onaylama ve ödendi işaretleme yetkisi (Admin, Proje Müdürü).
+    /// </summary>
+    bool CanApproveOrPayProgressPayment(RoleType role);
 
     /// <summary>
     /// Veritabanı rol adını RoleType enum değerine dönüştürür.
@@ -75,6 +100,7 @@ public class AuthorizationService : IAuthorizationService
             AppModule.Projects,
             AppModule.TasksAndReports,
             AppModule.HumanResources,
+            AppModule.Subcontractors,
             AppModule.Equipment,
             AppModule.SafetyAndQuality,
             AppModule.AiAssistant
@@ -127,9 +153,39 @@ public class AuthorizationService : IAuthorizationService
     }
 
     /// <inheritdoc />
+    public bool CanManageSubcontractorsAndContracts(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru;
+    }
+
+    /// <inheritdoc />
+    public bool CanManageInventory(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru or RoleType.Depocu;
+    }
+
+    /// <inheritdoc />
+    public bool CanApprovePurchaseRequests(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru;
+    }
+
+    /// <inheritdoc />
     public bool CanManageAttendance(RoleType role)
     {
         return role is RoleType.Admin or RoleType.ProjeMuduru or RoleType.SantiyeSefi;
+    }
+
+    /// <inheritdoc />
+    public bool CanCreateOrEditProgressPayment(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru or RoleType.SantiyeSefi;
+    }
+
+    /// <inheritdoc />
+    public bool CanApproveOrPayProgressPayment(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru;
     }
 
     /// <inheritdoc />

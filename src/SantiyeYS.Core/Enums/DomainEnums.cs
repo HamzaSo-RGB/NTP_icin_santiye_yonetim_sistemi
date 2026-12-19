@@ -149,6 +149,7 @@ public enum StockMovementType
 /// </summary>
 public enum PurchaseRequestStatus
 {
+    Taslak = 0,
     Beklemede = 1,
     Onaylandi = 2,
     Reddedildi = 3,

@@ -153,6 +153,8 @@ dotnet run --project src/SantiyeYS.UI
 - **Puantaj Yönetimi (`IAttendanceService`)**: Aynı personel+gün için tekil kayıt (upsert), gelecek tarih ve pasif personel engeli, fazla mesai 0–12 saat, geçmiş ay kayıtlarında sadece `Admin` ve `ProjeMuduru` yetkisi, tek transaction'da toplu `Geldi` / toplu durum güncelleme ve N+1 sorgusuz aylık personel x gün matrisi (`GetMonthlyMatrixAsync`).
 - **Puantaj Arayüzü (`AttendanceModuleControl`)**: Şantiye/ay seçicili personel-gün matrisi, renklendirilmiş durum kısaltmaları, çift tıklamayla durum/mesai düzenleme, toplu gün doldurma, aylık gün/mesai toplamları ve Excel aktarımı. Yetkisiz roller salt okunur görüntüler.
 - **Avans Yönetimi (`IAdvanceService`)**: Tutar > 0, gelecek tarih ve pasif personel engeli; ay içi toplam avans mevcut brüt kazancı aşarsa engelleme yerine onay uyarısı (`AdvanceOperationResultDto`) döndürür.
+- **Avans Arayüzü (`AdvanceControl`)**: Aktif şantiyeye göre avans listesi, yetkili kullanıcı için ekleme/silme ve Excel aktarımı. Brüt kazanç aşımında kullanıcıdan "Yine de kaydet" onayı alınır.
+- **Hakediş Özeti (`PayrollSummaryControl`)**: Aktif şantiye ve aya göre personel başına çalışılan gün, mesai, brüt, avans ve net tutarları; toplam satırı ve Excel aktarımı.
 - **Hakediş Stratejisi (`IPayrollService` / `IPayrollCalculator`)**: Strateji deseni ile `DailyWagePayrollCalculator` (günlük yevmiye + %50 zamlı fazla mesai - avanslar) ve `MonthlyFixedPayrollCalculator` (aylık sabit maaş) hesaplamaları.
 - **Yetkilendirme**: Personel ve avans yazma işlemleri `Admin` / `ProjeMuduru`; puantaj işlemleri `Admin` / `ProjeMuduru` / `SantiyeSefi` yetkisindedir.
 

@@ -26,6 +26,7 @@ partial class MainRibbonForm
         this.barBtnEmployees = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnAttendance = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnAdvances = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnPayrollSummary = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnSubcontractors = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnContracts = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnProgressPayments = new DevExpress.XtraBars.BarButtonItem();
@@ -125,6 +126,7 @@ partial class MainRibbonForm
             this.barBtnEmployees,
             this.barBtnAttendance,
             this.barBtnAdvances,
+            this.barBtnPayrollSummary,
             this.barBtnSubcontractors,
             this.barBtnContracts,
             this.barBtnProgressPayments,
@@ -211,6 +213,9 @@ partial class MainRibbonForm
 
         this.barBtnAdvances.Caption = "Avans Talepleri";
         this.barBtnAdvances.Id = 8;
+
+        this.barBtnPayrollSummary.Caption = "Hakediş Özeti";
+        this.barBtnPayrollSummary.Id = 48;
 
         this.barBtnSubcontractors.Caption = "Taşeron Firmalar";
         this.barBtnSubcontractors.Id = 9;
@@ -393,7 +398,8 @@ partial class MainRibbonForm
 
         this.groupAttendance.ItemLinks.Add(this.barBtnAttendance);
         this.groupAttendance.ItemLinks.Add(this.barBtnAdvances);
-        this.groupAttendance.Text = "Puantaj & Avans";
+        this.groupAttendance.ItemLinks.Add(this.barBtnPayrollSummary);
+        this.groupAttendance.Text = "Puantaj, Avans & Hakediş";
 
         // Sayfa 4: Taşeron & Hakediş
         this.pageSubcontractor.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] {
@@ -537,6 +543,7 @@ partial class MainRibbonForm
     private DevExpress.XtraBars.BarButtonItem barBtnEmployees;
     private DevExpress.XtraBars.BarButtonItem barBtnAttendance;
     private DevExpress.XtraBars.BarButtonItem barBtnAdvances;
+    private DevExpress.XtraBars.BarButtonItem barBtnPayrollSummary;
     private DevExpress.XtraBars.BarButtonItem barBtnSubcontractors;
     private DevExpress.XtraBars.BarButtonItem barBtnContracts;
     private DevExpress.XtraBars.BarButtonItem barBtnProgressPayments;

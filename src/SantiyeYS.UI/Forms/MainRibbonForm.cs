@@ -168,7 +168,8 @@ public partial class MainRibbonForm : RibbonForm
             ctrl.ExportToExcel();
         };
         barBtnAttendance.ItemClick += (_, _) => OpenAttendanceModule();
-        barBtnAdvances.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Avans Talepleri", "Personel avans talep ve onay süreçleri.");
+        barBtnAdvances.ItemClick += (_, _) => OpenAdvanceModule();
+        barBtnPayrollSummary.ItemClick += (_, _) => OpenPayrollSummaryModule();
         barBtnSubcontractors.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Taşeron Firmalar", "Alt yüklenici firma ve uzmanlık yönetimi.");
         barBtnContracts.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Taşeron Sözleşmeleri", "Sözleşme bedeli, süre ve teminat takibi.");
         barBtnProgressPayments.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Hakediş Yönetimi", "Metraj, birim fiyat ve kesinti hesaplamaları.");
@@ -413,6 +414,42 @@ public partial class MainRibbonForm : RibbonForm
         }
 
         var control = _serviceProvider.GetRequiredService<AttendanceModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private AdvanceControl OpenAdvanceModule()
+    {
+        const string key = "Module_Advances";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (AdvanceControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<AdvanceControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private PayrollSummaryControl OpenPayrollSummaryModule()
+    {
+        const string key = "Module_PayrollSummary";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (PayrollSummaryControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<PayrollSummaryControl>();
         var document = tabbedView.AddDocument(control);
         document.Caption = control.ModuleTitle;
         document.Tag = key;

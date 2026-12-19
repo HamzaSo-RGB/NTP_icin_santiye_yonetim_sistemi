@@ -30,9 +30,20 @@ public class Employee : Person
     public virtual Subcontractor? Subcontractor { get; set; }
 
     /// <summary>
+    /// Personelin bağlı olduğu şantiye ID (Opsiyonel).
+    /// </summary>
+    public int? ProjectId { get; set; }
+    public virtual Project? Project { get; set; }
+
+    /// <summary>
     /// İşe başlama tarihi.
     /// </summary>
     public DateTime HireDate { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// İşten çıkış tarihi (Dolu ise personel pasif sayılır).
+    /// </summary>
+    public DateTime? TerminationDate { get; set; }
 
     /// <summary>
     /// Aktif çalışma durumu.

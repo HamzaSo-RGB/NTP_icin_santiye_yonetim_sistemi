@@ -26,6 +26,10 @@ public static class DependencyInjection
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
+        services.AddScoped<IAttendanceService, AttendanceService>();
+        services.AddScoped<IAdvanceService, AdvanceService>();
+        services.AddScoped<IPayrollService, PayrollService>();
+        services.AddScoped<IPayrollCalculator, DailyWagePayrollCalculator>();
         services.AddScoped<ISubcontractorService, SubcontractorService>();
         services.AddScoped<IContractService, ContractService>();
         services.AddScoped<IProgressPaymentService, ProgressPaymentService>();

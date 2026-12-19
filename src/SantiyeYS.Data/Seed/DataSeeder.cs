@@ -316,6 +316,9 @@ public static class DataSeeder
                 AssignedEmployeeId = employee.Id
             };
 
+            await context.ProjectTasks.AddAsync(subTask1);
+            await context.SaveChangesAsync();
+
             var subTask2 = new ProjectTask
             {
                 ProjectId = project.Id,
@@ -329,6 +332,8 @@ public static class DataSeeder
                 PredecessorId = subTask1.Id,
                 AssignedEmployeeId = employee.Id
             };
+            await context.ProjectTasks.AddAsync(subTask2);
+            await context.SaveChangesAsync();
 
             var subTask3 = new ProjectTask
             {
@@ -344,7 +349,7 @@ public static class DataSeeder
                 AssignedEmployeeId = employee.Id
             };
 
-            await context.ProjectTasks.AddRangeAsync(subTask1, subTask2, subTask3);
+            await context.ProjectTasks.AddAsync(subTask3);
             await context.SaveChangesAsync();
         }
 
@@ -541,6 +546,9 @@ public static class DataSeeder
                 AssignedEmployeeId = emp1
             };
 
+            await context.ProjectTasks.AddRangeAsync(tTemelBeton, tZeminKolon, tBirinciKat);
+            await context.SaveChangesAsync();
+
             var tCelikCati = new ProjectTask
             {
                 ProjectId = project2Entity.Id,
@@ -615,7 +623,7 @@ public static class DataSeeder
             };
 
             await context.ProjectTasks.AddRangeAsync(
-                tTemelBeton, tZeminKolon, tBirinciKat, tCelikCati, tCatiYalitim,
+                tCelikCati, tCatiYalitim,
                 tElektrik, tMekanik, tSiva, tBoya);
             await context.SaveChangesAsync();
         }
@@ -666,18 +674,89 @@ public static class DataSeeder
             await context.SaveChangesAsync();
         }
 
-        // 10. Örnek Sözleşmeler ve İş Kalemleri (3 sözleşme, her birinde 4 kalem)
+        // 10. Personel Şantiye/Taşeron Dağılımı, Son Ay Puantajı ve Avanslar (P4)
+        var p1 = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IST-01");
+        var p2 = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IZM-02");
+        var primarySub = await context.Subcontractors.OrderBy(s => s.Id).FirstOrDefaultAsync();
+
+        if (p1 != null && p2 != null)
+        {
+            var allEmployees = await context.Employees.OrderBy(e => e.Id).ToListAsync();
+            for (int i = 0; i < allEmployees.Count; i++)
+            {
+                var emp = allEmployees[i];
+                if (!emp.ProjectId.HasValue)
+                {
+                    emp.ProjectId = i < 10 ? p1.Id : p2.Id;
+                }
+                if (primarySub != null && i >= 16 && !emp.SubcontractorId.HasValue)
+                {
+                    emp.SubcontractorId = primarySub.Id;
+                }
+                emp.IdentityNumber = BuildSyntheticTckn(i + 1);
+            }
+            await context.SaveChangesAsync();
+
+            if (!await context.Attendances.AnyAsync() && allEmployees.Count > 0)
+            {
+                var today = DateTime.Today;
+                var attList = new List<Attendance>();
+                for (int dayOffset = 1; dayOffset <= 15; dayOffset++)
+                {
+                    var date = today.AddDays(-dayOffset);
+                    for (int i = 0; i < allEmployees.Count; i++)
+                    {
+                        var emp = allEmployees[i];
+                        if (!emp.ProjectId.HasValue) continue;
+
+                        var status = AttendanceStatus.Geldi;
+                        decimal overtime = 0m;
+
+                        if (i == 2 && dayOffset == 3) status = AttendanceStatus.Gelmedi;
+                        else if (i == 5 && dayOffset == 4) status = AttendanceStatus.Raporlu;
+                        else if (i == 8 && dayOffset == 5) status = AttendanceStatus.Izinli;
+                        else if (i % 4 == 0 && dayOffset % 3 == 0) overtime = 2m;
+
+                        attList.Add(new Attendance
+                        {
+                            EmployeeId = emp.Id,
+                            ProjectId = emp.ProjectId.Value,
+                            Date = date,
+                            Status = status,
+                            OvertimeHours = overtime
+                        });
+                    }
+                }
+                await context.Attendances.AddRangeAsync(attList);
+                await context.SaveChangesAsync();
+            }
+
+            if (!await context.Advances.AnyAsync() && allEmployees.Count >= 6)
+            {
+                var advances = new List<Advance>
+                {
+                    new() { EmployeeId = allEmployees[0].Id, Amount = 3000m, RequestDate = DateTime.Today.AddDays(-10), ApprovalDate = DateTime.Today.AddDays(-10), Status = AdvanceStatus.Onaylandi, Description = "Ailevi ihtiyaç avansı" },
+                    new() { EmployeeId = allEmployees[1].Id, Amount = 2500m, RequestDate = DateTime.Today.AddDays(-8), ApprovalDate = DateTime.Today.AddDays(-8), Status = AdvanceStatus.Odendi, Description = "Yol ve yemek avansı" },
+                    new() { EmployeeId = allEmployees[2].Id, Amount = 1500m, RequestDate = DateTime.Today.AddDays(-6), ApprovalDate = DateTime.Today.AddDays(-6), Status = AdvanceStatus.Onaylandi, Description = "Sağlık gideri avansı" },
+                    new() { EmployeeId = allEmployees[3].Id, Amount = 4000m, RequestDate = DateTime.Today.AddDays(-5), ApprovalDate = DateTime.Today.AddDays(-5), Status = AdvanceStatus.Onaylandi, Description = "Kira avansı" },
+                    new() { EmployeeId = allEmployees[4].Id, Amount = 2000m, RequestDate = DateTime.Today.AddDays(-3), ApprovalDate = DateTime.Today.AddDays(-3), Status = AdvanceStatus.Odendi, Description = "Haftalık avans" },
+                    new() { EmployeeId = allEmployees[5].Id, Amount = 1800m, RequestDate = DateTime.Today.AddDays(-2), ApprovalDate = DateTime.Today.AddDays(-2), Status = AdvanceStatus.Onaylandi, Description = "Acil nakit ihtiyacı" }
+                };
+                await context.Advances.AddRangeAsync(advances);
+                await context.SaveChangesAsync();
+            }
+        }
+
+        // 11. Örnek Sözleşmeler ve İş Kalemleri (3 sözleşme, her birinde 4 kalem - P5)
         if (!await context.Contracts.AnyAsync())
         {
-            var proj1 = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IST-01");
-            var proj2 = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IZM-02");
             var allSubs = await context.Subcontractors.OrderBy(s => s.Id).ToListAsync();
 
-            if (proj1 != null && proj2 != null && allSubs.Count >= 3)
+            if (p1 != null && p2 != null && allSubs.Count >= 3)
             {
                 var c1 = new Contract
                 {
-                    ProjectId = proj1.Id,
+                    ProjectId = p1.Id,
                     SubcontractorId = allSubs[0].Id,
                     ContractNumber = "SZL-2026-001",
                     Title = "A Blok Kaba İnşaat İşleri",
@@ -697,7 +776,7 @@ public static class DataSeeder
 
                 var c2 = new Contract
                 {
-                    ProjectId = proj2.Id,
+                    ProjectId = p2.Id,
                     SubcontractorId = allSubs[1].Id,
                     ContractNumber = "SZL-2026-002",
                     Title = "Ticaret Merkezi Elektrik Tesisatı",
@@ -717,7 +796,7 @@ public static class DataSeeder
 
                 var c3 = new Contract
                 {
-                    ProjectId = proj1.Id,
+                    ProjectId = p1.Id,
                     SubcontractorId = allSubs[2].Id,
                     ContractNumber = "SZL-2026-003",
                     Title = "Mekanik Sıhhi ve Yangın Tesisatı",
@@ -740,7 +819,7 @@ public static class DataSeeder
             }
         }
 
-        // 11. Örnek Hakedişler (Her sözleşme için Ödendi, Onaylandı, Taslak)
+        // 12. Örnek Hakedişler (Her sözleşme için Ödendi, Onaylandı, Taslak - P5)
         if (!await context.ProgressPayments.AnyAsync())
         {
             var contracts = await context.Contracts.Include(c => c.Items).OrderBy(c => c.Id).ToListAsync();
@@ -844,6 +923,25 @@ public static class DataSeeder
         }
 
         d[9] = (10 - (sum % 10)) % 10;
+        return string.Concat(d);
+    }
+
+    private static string BuildSyntheticTckn(int index)
+    {
+        int[] d = new int[11];
+        d[0] = 1 + (index % 8);
+        d[1] = (index / 10) % 10;
+        d[7] = (index / 100) % 10;
+        d[8] = index % 10;
+
+        int oddSum = d[0] + d[2] + d[4] + d[6] + d[8];
+        int evenSum = d[1] + d[3] + d[5] + d[7];
+        d[9] = ((oddSum * 7 - evenSum) % 10 + 10) % 10;
+
+        int sum10 = 0;
+        for (int i = 0; i < 10; i++) sum10 += d[i];
+        d[10] = sum10 % 10;
+
         return string.Concat(d);
     }
 }

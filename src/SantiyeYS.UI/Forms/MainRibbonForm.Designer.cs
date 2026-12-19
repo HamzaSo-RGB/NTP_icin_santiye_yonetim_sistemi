@@ -61,6 +61,11 @@ partial class MainRibbonForm
         this.barBtnZoomInTasks = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnZoomOutTasks = new DevExpress.XtraBars.BarButtonItem();
         this.barBtnExportTasks = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnNewEmployee = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnEditEmployee = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnDeleteEmployee = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnRefreshEmployees = new DevExpress.XtraBars.BarButtonItem();
+        this.barBtnExportEmployees = new DevExpress.XtraBars.BarButtonItem();
         this.documentManager = new DevExpress.XtraBars.Docking2010.DocumentManager();
         this.tabbedView = new DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView();
 
@@ -154,6 +159,11 @@ partial class MainRibbonForm
             this.barBtnZoomInTasks,
             this.barBtnZoomOutTasks,
             this.barBtnExportTasks,
+            this.barBtnNewEmployee,
+            this.barBtnEditEmployee,
+            this.barBtnDeleteEmployee,
+            this.barBtnRefreshEmployees,
+            this.barBtnExportEmployees,
             this.barStaticUser,
             this.barStaticProject,
             this.barStaticStatus
@@ -306,6 +316,21 @@ partial class MainRibbonForm
         this.barBtnExportTasks.Caption = "Excel'e Aktar";
         this.barBtnExportTasks.Id = 42;
 
+        this.barBtnNewEmployee.Caption = "Ekle";
+        this.barBtnNewEmployee.Id = 43;
+
+        this.barBtnEditEmployee.Caption = "Düzenle";
+        this.barBtnEditEmployee.Id = 44;
+
+        this.barBtnDeleteEmployee.Caption = "Sil";
+        this.barBtnDeleteEmployee.Id = 45;
+
+        this.barBtnRefreshEmployees.Caption = "Yenile";
+        this.barBtnRefreshEmployees.Id = 46;
+
+        this.barBtnExportEmployees.Caption = "Excel'e Aktar";
+        this.barBtnExportEmployees.Id = 47;
+
         this.repoLookUpActiveProject.NullText = "Tümü (Tüm Şantiyeler)";
         this.repoLookUpActiveProject.ShowHeader = false;
 
@@ -359,6 +384,11 @@ partial class MainRibbonForm
         this.pageHR.Text = "İnsan Kaynakları";
 
         this.groupEmployees.ItemLinks.Add(this.barBtnEmployees);
+        this.groupEmployees.ItemLinks.Add(this.barBtnNewEmployee);
+        this.groupEmployees.ItemLinks.Add(this.barBtnEditEmployee);
+        this.groupEmployees.ItemLinks.Add(this.barBtnDeleteEmployee);
+        this.groupEmployees.ItemLinks.Add(this.barBtnRefreshEmployees);
+        this.groupEmployees.ItemLinks.Add(this.barBtnExportEmployees);
         this.groupEmployees.Text = "Personel";
 
         this.groupAttendance.ItemLinks.Add(this.barBtnAttendance);
@@ -542,6 +572,11 @@ partial class MainRibbonForm
     private DevExpress.XtraBars.BarButtonItem barBtnZoomInTasks;
     private DevExpress.XtraBars.BarButtonItem barBtnZoomOutTasks;
     private DevExpress.XtraBars.BarButtonItem barBtnExportTasks;
+    private DevExpress.XtraBars.BarButtonItem barBtnNewEmployee;
+    private DevExpress.XtraBars.BarButtonItem barBtnEditEmployee;
+    private DevExpress.XtraBars.BarButtonItem barBtnDeleteEmployee;
+    private DevExpress.XtraBars.BarButtonItem barBtnRefreshEmployees;
+    private DevExpress.XtraBars.BarButtonItem barBtnExportEmployees;
     private DevExpress.XtraBars.Docking2010.DocumentManager documentManager;
     private DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView tabbedView;
 

@@ -147,6 +147,16 @@ dotnet run --project src/SantiyeYS.UI
 
 ---
 
+## 👷 Faz 4-A: Personel, Puantaj, Avans ve Hakediş Hesabı
+
+- **Personel Yönetimi (`IEmployeeService` / `TurkishIdentityValidator`)**: 11 haneli resmi T.C. Kimlik No doğrulaması ve benzersizlik, telefon formatı, yevmiye > 0, gelecek tarih engeli, işten çıkış >= işe giriş, şantiye ve opsiyonel taşeron bağlantısı. İşten çıkış tarihi olan personel pasif sayılır.
+- **Puantaj Yönetimi (`IAttendanceService`)**: Aynı personel+gün için tekil kayıt (upsert), gelecek tarih ve pasif personel engeli, fazla mesai 0–12 saat, geçmiş ay kayıtlarında sadece `Admin` ve `ProjeMuduru` yetkisi, tek transaction'da toplu `Geldi` / toplu durum güncelleme ve N+1 sorgusuz aylık personel x gün matrisi (`GetMonthlyMatrixAsync`).
+- **Avans Yönetimi (`IAdvanceService`)**: Tutar > 0, gelecek tarih ve pasif personel engeli; ay içi toplam avans mevcut brüt kazancı aşarsa engelleme yerine onay uyarısı (`AdvanceOperationResultDto`) döndürür.
+- **Hakediş Stratejisi (`IPayrollService` / `IPayrollCalculator`)**: Strateji deseni ile `DailyWagePayrollCalculator` (günlük yevmiye + %50 zamlı fazla mesai - avanslar) ve `MonthlyFixedPayrollCalculator` (aylık sabit maaş) hesaplamaları.
+- **Yetkilendirme**: Personel ve avans yazma işlemleri `Admin` / `ProjeMuduru`; puantaj işlemleri `Admin` / `ProjeMuduru` / `SantiyeSefi` yetkisindedir.
+
+---
+
 ## 🏗️ Faz 5-A: Taşeron, Sözleşme ve Hakediş Yönetimi
 
 - **Taşeron Yönetimi (`ISubcontractorService` / `TurkishTaxNumberValidator`)**: Firma adı ve 10 haneli resmi Vergi Kimlik No doğrulaması ile benzersizlik kontrolü; aktif sözleşmesi veya personeli olan taşeron silinmez, pasife alınır.

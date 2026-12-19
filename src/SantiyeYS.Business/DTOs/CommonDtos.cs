@@ -72,9 +72,16 @@ public record EmployeeDto(
     string IdentityNumber,
     string PhoneNumber,
     string? Email,
+    string? Address,
     string Title,
     decimal DailyWage,
     string? Team,
+    int? ProjectId,
+    string? ProjectName,
+    int? SubcontractorId,
+    string? SubcontractorName,
+    DateTime HireDate,
+    DateTime? TerminationDate,
     bool IsActive
 );
 
@@ -87,7 +94,27 @@ public record CreateEmployeeDto(
     string? Address,
     string Title,
     decimal DailyWage,
-    string? Team
+    string? Team,
+    int? ProjectId = null,
+    int? SubcontractorId = null,
+    DateTime? HireDate = null
+);
+
+public record UpdateEmployeeDto(
+    int Id,
+    string FirstName,
+    string LastName,
+    string IdentityNumber,
+    string PhoneNumber,
+    string? Email,
+    string? Address,
+    string Title,
+    decimal DailyWage,
+    string? Team,
+    int? ProjectId,
+    int? SubcontractorId,
+    DateTime HireDate,
+    DateTime? TerminationDate
 );
 
 public record MaterialDto(

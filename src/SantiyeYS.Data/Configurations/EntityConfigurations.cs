@@ -110,6 +110,11 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .WithMany(s => s.Employees)
             .HasForeignKey(x => x.SubcontractorId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.Project)
+            .WithMany()
+            .HasForeignKey(x => x.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

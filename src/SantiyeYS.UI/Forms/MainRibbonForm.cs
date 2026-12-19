@@ -141,7 +141,32 @@ public partial class MainRibbonForm : RibbonForm
             ctrl.ExportToExcel();
         };
         barBtnDailyReports.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.TasksAndReports, "Günlük Şantiye Raporları", "Saha günlük faaliyet, hava durumu ve fotoğraf raporları.");
-        barBtnEmployees.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Personel Listesi", "Şantiye çalışanları ve özlük bilgileri.");
+        barBtnEmployees.ItemClick += (_, _) => OpenEmployeeModule();
+        barBtnNewEmployee.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenEmployeeModule();
+            await ctrl.AddEmployeeAsync();
+        };
+        barBtnEditEmployee.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenEmployeeModule();
+            await ctrl.EditSelectedEmployeeAsync();
+        };
+        barBtnDeleteEmployee.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenEmployeeModule();
+            await ctrl.DeleteSelectedEmployeeAsync();
+        };
+        barBtnRefreshEmployees.ItemClick += async (_, _) =>
+        {
+            var ctrl = OpenEmployeeModule();
+            await ctrl.RefreshDataAsync();
+        };
+        barBtnExportEmployees.ItemClick += (_, _) =>
+        {
+            var ctrl = OpenEmployeeModule();
+            ctrl.ExportToExcel();
+        };
         barBtnAttendance.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Günlük Puantaj", "Personel devam ve fazla mesai takibi.");
         barBtnAdvances.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Avans Talepleri", "Personel avans talep ve onay süreçleri.");
         barBtnSubcontractors.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Taşeron Firmalar", "Alt yüklenici firma ve uzmanlık yönetimi.");
@@ -230,6 +255,12 @@ public partial class MainRibbonForm : RibbonForm
         barBtnNewSubTask.Enabled = false;
         barBtnEditTask.Enabled = false;
         barBtnDeleteTask.Enabled = false;
+
+        // Personel CRUD yetkisi (Admin ve Proje Müdürü)
+        bool canManageEmployees = _authorizationService.CanManageEmployeesAndAdvances(role);
+        barBtnNewEmployee.Enabled = canManageEmployees;
+        barBtnEditEmployee.Enabled = false;
+        barBtnDeleteEmployee.Enabled = false;
     }
 
     private async Task LoadDashboardAndProjectsAsync()
@@ -335,6 +366,40 @@ public partial class MainRibbonForm : RibbonForm
         barBtnNewSubTask.Enabled = canManage && hasSelection;
         barBtnEditTask.Enabled = canManage && hasSelection;
         barBtnDeleteTask.Enabled = canManage && hasSelection;
+    }
+
+    private EmployeeListControl OpenEmployeeModule()
+    {
+        const string key = "Module_Employees";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(d => Equals(d.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            var existingCtrl = (EmployeeListControl)existingDoc.Control;
+            UpdateEmployeeActionButtons(existingCtrl);
+            return existingCtrl;
+        }
+
+        var control = _serviceProvider.GetRequiredService<EmployeeListControl>();
+        control.SelectedEmployeeChanged += (_, _) => UpdateEmployeeActionButtons(control);
+
+        var doc = tabbedView.AddDocument(control);
+        doc.Caption = control.ModuleTitle;
+        doc.Tag = key;
+        tabbedView.Controller.Activate(doc);
+        UpdateEmployeeActionButtons(control);
+        return control;
+    }
+
+    private void UpdateEmployeeActionButtons(EmployeeListControl? ctrl)
+    {
+        bool canManage = _sessionContext.CurrentRole.HasValue &&
+                         _authorizationService.CanManageEmployeesAndAdvances(_sessionContext.CurrentRole.Value);
+        bool hasSelection = ctrl?.SelectedEmployee != null;
+
+        barBtnNewEmployee.Enabled = canManage;
+        barBtnEditEmployee.Enabled = canManage && hasSelection;
+        barBtnDeleteEmployee.Enabled = canManage && hasSelection;
     }
 
     private void OpenPlaceholderModule(AppModule module, string title, string description)

@@ -58,6 +58,7 @@ internal static class Program
         services.AddTransient<ProjectListControl>();
         services.AddTransient<TaskModuleControl>();
         services.AddTransient<EmployeeListControl>();
+        services.AddTransient<AttendanceModuleControl>();
 
         var serviceProvider = services.BuildServiceProvider();
 

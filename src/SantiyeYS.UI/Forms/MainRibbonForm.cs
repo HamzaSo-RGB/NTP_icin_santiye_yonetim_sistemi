@@ -167,7 +167,7 @@ public partial class MainRibbonForm : RibbonForm
             var ctrl = OpenEmployeeModule();
             ctrl.ExportToExcel();
         };
-        barBtnAttendance.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Günlük Puantaj", "Personel devam ve fazla mesai takibi.");
+        barBtnAttendance.ItemClick += (_, _) => OpenAttendanceModule();
         barBtnAdvances.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.HumanResources, "Avans Talepleri", "Personel avans talep ve onay süreçleri.");
         barBtnSubcontractors.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Taşeron Firmalar", "Alt yüklenici firma ve uzmanlık yönetimi.");
         barBtnContracts.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Subcontractors, "Taşeron Sözleşmeleri", "Sözleşme bedeli, süre ve teminat takibi.");
@@ -400,6 +400,24 @@ public partial class MainRibbonForm : RibbonForm
         barBtnNewEmployee.Enabled = canManage;
         barBtnEditEmployee.Enabled = canManage && hasSelection;
         barBtnDeleteEmployee.Enabled = canManage && hasSelection;
+    }
+
+    private AttendanceModuleControl OpenAttendanceModule()
+    {
+        const string key = "Module_Attendance";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (AttendanceModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<AttendanceModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
     }
 
     private void OpenPlaceholderModule(AppModule module, string title, string description)

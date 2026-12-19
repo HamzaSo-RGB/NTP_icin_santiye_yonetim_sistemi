@@ -316,6 +316,9 @@ public static class DataSeeder
                 AssignedEmployeeId = employee.Id
             };
 
+            await context.ProjectTasks.AddAsync(subTask1);
+            await context.SaveChangesAsync();
+
             var subTask2 = new ProjectTask
             {
                 ProjectId = project.Id,
@@ -329,6 +332,8 @@ public static class DataSeeder
                 PredecessorId = subTask1.Id,
                 AssignedEmployeeId = employee.Id
             };
+            await context.ProjectTasks.AddAsync(subTask2);
+            await context.SaveChangesAsync();
 
             var subTask3 = new ProjectTask
             {
@@ -344,7 +349,7 @@ public static class DataSeeder
                 AssignedEmployeeId = employee.Id
             };
 
-            await context.ProjectTasks.AddRangeAsync(subTask1, subTask2, subTask3);
+            await context.ProjectTasks.AddAsync(subTask3);
             await context.SaveChangesAsync();
         }
 
@@ -541,6 +546,9 @@ public static class DataSeeder
                 AssignedEmployeeId = emp1
             };
 
+            await context.ProjectTasks.AddRangeAsync(tTemelBeton, tZeminKolon, tBirinciKat);
+            await context.SaveChangesAsync();
+
             var tCelikCati = new ProjectTask
             {
                 ProjectId = project2Entity.Id,
@@ -615,7 +623,7 @@ public static class DataSeeder
             };
 
             await context.ProjectTasks.AddRangeAsync(
-                tTemelBeton, tZeminKolon, tBirinciKat, tCelikCati, tCatiYalitim,
+                tCelikCati, tCatiYalitim,
                 tElektrik, tMekanik, tSiva, tBoya);
             await context.SaveChangesAsync();
         }

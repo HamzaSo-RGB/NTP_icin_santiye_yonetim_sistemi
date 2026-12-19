@@ -510,12 +510,18 @@ namespace SantiyeYS.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("SubcontractorId")
                         .HasColumnType("int");
 
                     b.Property<string>("Team")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("TerminationDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -529,6 +535,8 @@ namespace SantiyeYS.Data.Migrations
 
                     b.HasIndex("IdentityNumber")
                         .IsUnique();
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("SubcontractorId");
 
@@ -1964,10 +1972,17 @@ namespace SantiyeYS.Data.Migrations
 
             modelBuilder.Entity("SantiyeYS.Core.Entities.Employee", b =>
                 {
+                    b.HasOne("SantiyeYS.Core.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SantiyeYS.Core.Entities.Subcontractor", "Subcontractor")
                         .WithMany("Employees")
                         .HasForeignKey("SubcontractorId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Project");
 
                     b.Navigation("Subcontractor");
                 });

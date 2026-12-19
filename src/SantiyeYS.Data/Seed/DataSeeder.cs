@@ -316,6 +316,9 @@ public static class DataSeeder
                 AssignedEmployeeId = employee.Id
             };
 
+            await context.ProjectTasks.AddAsync(subTask1);
+            await context.SaveChangesAsync();
+
             var subTask2 = new ProjectTask
             {
                 ProjectId = project.Id,
@@ -329,6 +332,8 @@ public static class DataSeeder
                 PredecessorId = subTask1.Id,
                 AssignedEmployeeId = employee.Id
             };
+            await context.ProjectTasks.AddAsync(subTask2);
+            await context.SaveChangesAsync();
 
             var subTask3 = new ProjectTask
             {
@@ -344,7 +349,7 @@ public static class DataSeeder
                 AssignedEmployeeId = employee.Id
             };
 
-            await context.ProjectTasks.AddRangeAsync(subTask1, subTask2, subTask3);
+            await context.ProjectTasks.AddAsync(subTask3);
             await context.SaveChangesAsync();
         }
 
@@ -541,6 +546,9 @@ public static class DataSeeder
                 AssignedEmployeeId = emp1
             };
 
+            await context.ProjectTasks.AddRangeAsync(tTemelBeton, tZeminKolon, tBirinciKat);
+            await context.SaveChangesAsync();
+
             var tCelikCati = new ProjectTask
             {
                 ProjectId = project2Entity.Id,
@@ -615,9 +623,117 @@ public static class DataSeeder
             };
 
             await context.ProjectTasks.AddRangeAsync(
-                tTemelBeton, tZeminKolon, tBirinciKat, tCelikCati, tCatiYalitim,
+                tCelikCati, tCatiYalitim,
                 tElektrik, tMekanik, tSiva, tBoya);
             await context.SaveChangesAsync();
         }
+
+        // 9. Örnek Taşeron, Personel Şantiye/Taşeron Dağılımı, Son Ay Puantajı ve Avanslar
+        if (!await context.Subcontractors.AnyAsync())
+        {
+            await context.Subcontractors.AddAsync(new Subcontractor
+            {
+                CompanyName = "Yıldız Kalıp & Demir Taşeronluk Ltd. Şti.",
+                ContactPerson = "Mustafa Yıldız",
+                PhoneNumber = "05329998877",
+                TradeCategory = "Kalıp ve Demir",
+                TaxOffice = "Başakşehir",
+                TaxNumber = "9876543210"
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var p1 = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IST-01");
+        var p2 = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IZM-02");
+        var sub = await context.Subcontractors.FirstOrDefaultAsync();
+
+        if (p1 != null && p2 != null)
+        {
+            var allEmployees = await context.Employees.OrderBy(e => e.Id).ToListAsync();
+            for (int i = 0; i < allEmployees.Count; i++)
+            {
+                var emp = allEmployees[i];
+                if (!emp.ProjectId.HasValue)
+                {
+                    emp.ProjectId = i < 10 ? p1.Id : p2.Id;
+                }
+                if (sub != null && i >= 16 && !emp.SubcontractorId.HasValue)
+                {
+                    emp.SubcontractorId = sub.Id;
+                }
+                emp.IdentityNumber = BuildSyntheticTckn(i + 1);
+            }
+            await context.SaveChangesAsync();
+
+            // Son ay puantajları
+            if (!await context.Attendances.AnyAsync() && allEmployees.Count > 0)
+            {
+                var today = DateTime.Today;
+                var attList = new List<Attendance>();
+                for (int dayOffset = 1; dayOffset <= 15; dayOffset++)
+                {
+                    var date = today.AddDays(-dayOffset);
+                    for (int i = 0; i < allEmployees.Count; i++)
+                    {
+                        var emp = allEmployees[i];
+                        if (!emp.ProjectId.HasValue) continue;
+
+                        var status = AttendanceStatus.Geldi;
+                        decimal overtime = 0m;
+
+                        if (i == 2 && dayOffset == 3) status = AttendanceStatus.Gelmedi;
+                        else if (i == 5 && dayOffset == 4) status = AttendanceStatus.Raporlu;
+                        else if (i == 8 && dayOffset == 5) status = AttendanceStatus.Izinli;
+                        else if (i % 4 == 0 && dayOffset % 3 == 0) overtime = 2m;
+
+                        attList.Add(new Attendance
+                        {
+                            EmployeeId = emp.Id,
+                            ProjectId = emp.ProjectId.Value,
+                            Date = date,
+                            Status = status,
+                            OvertimeHours = overtime
+                        });
+                    }
+                }
+                await context.Attendances.AddRangeAsync(attList);
+                await context.SaveChangesAsync();
+            }
+
+            // 6 adet örnek avans
+            if (!await context.Advances.AnyAsync() && allEmployees.Count >= 6)
+            {
+                var advances = new List<Advance>
+                {
+                    new() { EmployeeId = allEmployees[0].Id, Amount = 3000m, RequestDate = DateTime.Today.AddDays(-10), ApprovalDate = DateTime.Today.AddDays(-10), Status = AdvanceStatus.Onaylandi, Description = "Ailevi ihtiyaç avansı" },
+                    new() { EmployeeId = allEmployees[1].Id, Amount = 2500m, RequestDate = DateTime.Today.AddDays(-8), ApprovalDate = DateTime.Today.AddDays(-8), Status = AdvanceStatus.Odendi, Description = "Yol ve yemek avansı" },
+                    new() { EmployeeId = allEmployees[2].Id, Amount = 1500m, RequestDate = DateTime.Today.AddDays(-6), ApprovalDate = DateTime.Today.AddDays(-6), Status = AdvanceStatus.Onaylandi, Description = "Sağlık gideri avansı" },
+                    new() { EmployeeId = allEmployees[3].Id, Amount = 4000m, RequestDate = DateTime.Today.AddDays(-5), ApprovalDate = DateTime.Today.AddDays(-5), Status = AdvanceStatus.Onaylandi, Description = "Kira avansı" },
+                    new() { EmployeeId = allEmployees[4].Id, Amount = 2000m, RequestDate = DateTime.Today.AddDays(-3), ApprovalDate = DateTime.Today.AddDays(-3), Status = AdvanceStatus.Odendi, Description = "Haftalık avans" },
+                    new() { EmployeeId = allEmployees[5].Id, Amount = 1800m, RequestDate = DateTime.Today.AddDays(-2), ApprovalDate = DateTime.Today.AddDays(-2), Status = AdvanceStatus.Onaylandi, Description = "Acil nakit ihtiyacı" }
+                };
+                await context.Advances.AddRangeAsync(advances);
+                await context.SaveChangesAsync();
+            }
+        }
+    }
+
+    private static string BuildSyntheticTckn(int index)
+    {
+        int[] d = new int[11];
+        d[0] = 1 + (index % 8);
+        d[1] = (index / 10) % 10;
+        d[7] = (index / 100) % 10;
+        d[8] = index % 10;
+
+        int oddSum = d[0] + d[2] + d[4] + d[6] + d[8];
+        int evenSum = d[1] + d[3] + d[5] + d[7];
+        d[9] = ((oddSum * 7 - evenSum) % 10 + 10) % 10;
+
+        int sum10 = 0;
+        for (int i = 0; i < 10; i++) sum10 += d[i];
+        d[10] = sum10 % 10;
+
+        return string.Concat(d);
     }
 }

@@ -57,6 +57,7 @@ internal static class Program
         services.AddTransient<MainRibbonForm>();
         services.AddTransient<ProjectListControl>();
         services.AddTransient<TaskModuleControl>();
+        services.AddTransient<EmployeeListControl>();
 
         var serviceProvider = services.BuildServiceProvider();
 
@@ -65,16 +66,30 @@ internal static class Program
         {
             using var scope = serviceProvider.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-            if (dbContext.Database.CanConnect())
-            {
-                dbContext.Database.Migrate();
-                DataSeeder.SeedAsync(dbContext).GetAwaiter().GetResult();
-            }
+            dbContext.Database.Migrate();
+            DataSeeder.SeedAsync(dbContext).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
             ExceptionHandler.LogException(ex, "Veritabanı başlangıç migration/seed hatası");
+
+            if (ExceptionHandler.IsDatabaseConnectionException(ex))
+            {
+                DevExpress.XtraEditors.XtraMessageBox.Show(
+                    "Veritabanına bağlanılamadı. Lütfen SQL Server LocalDB servisinin çalıştığından ve bağlantı ayarlarının doğru olduğundan emin olunuz.",
+                    "Veritabanı Bağlantı Hatası",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            else
+            {
+                DevExpress.XtraEditors.XtraMessageBox.Show(
+                    "Başlangıç verileri yüklenirken hata oluştu, ayrıntı log dosyasında.",
+                    "Başlangıç Verisi Hatası",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            return;
         }
 
         // Giriş ve Ana Pencere döngüsü (Çıkış yapıldığında tekrar giriş ekranı açılır)

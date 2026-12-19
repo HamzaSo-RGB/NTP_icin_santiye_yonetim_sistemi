@@ -171,6 +171,13 @@ dotnet run --project src/SantiyeYS.UI
   - Yetki: `Admin` ve `ProjeMuduru` onaylar/ödendi işaretler; `SantiyeSefi` taslak oluşturup metraj girebilir.
 - **Modül Arayüzleri**: Taşeron listesi, sözleşme ve alt poz kalemleri, hakediş kümülatif metrajı, kesinti/net özeti ve duruma göre iş akışı düğmeleri Ribbon üzerinden açılır. Ekranlar servis katmanını kullanır; yetkisiz işlemler devre dışı bırakılır ve her modül tek sekme olarak açılır.
 
+## 📦 Faz 5-B: Malzeme, Depo ve Stok Yönetimi
+
+- **Malzeme ve Depo Servisleri**: `IMaterialService`, `IWarehouseService` ve `IStockService` üzerinden malzeme/depo CRUD, stok hareketi ve depo bazlı anlık stok bakiyesi sunulur. Referanslı malzeme ve hareketi olan depolar silinemez.
+- **Stok İş Kuralları**: Miktar pozitif olmalı; çıkış ve transfer mevcut stoğu aşamaz; transfer kaynak ve hedef depoları farklı olmalı ve aynı şantiyede bulunmalıdır. Yazma işlemleri Admin, Proje Müdürü ve Depocu rollerine açıktır.
+- **Arayüz**: Malzeme kataloğu, depo yönetimi ve depo bazlı stok durumu/hareket ekranları; filtre, arama, gruplama ve Excel aktarımı içerir. Minimum stok altı bakiyeler kırmızı vurgulanır. Ribbon, Depocu rolünde de görünür.
+- **Seed**: Katalog, depolar ve örnek stok hareketleri tablo bazında boşsa yüklenir; depo kayıtları stok hareketlerinden önce kaydedilir.
+
 ---
 
 ## 🔑 Demo Kullanıcı Giriş Bilgileri

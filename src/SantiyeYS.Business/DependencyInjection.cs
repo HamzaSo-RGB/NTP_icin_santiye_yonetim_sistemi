@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IDeductionRule, StampTaxDeductionRule>();
         services.AddScoped<IDeductionRule, WithholdingTaxDeductionRule>();
         services.AddScoped<IMaterialService, MaterialService>();
+        services.AddScoped<IWarehouseService, WarehouseService>();
         services.AddScoped<IStockService, StockService>();
 
         return services;

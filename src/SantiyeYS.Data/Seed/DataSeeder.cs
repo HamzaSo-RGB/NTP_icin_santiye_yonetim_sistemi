@@ -187,13 +187,12 @@ public static class DataSeeder
             await context.SaveChangesAsync();
         }
 
-        // 6. Depoları ve Stok Hareketlerini Ekle
+        // 6. Depoları ekle
         if (!await context.Warehouses.AnyAsync())
         {
             var project1 = await context.Projects.FirstAsync(p => p.ProjectCode == "SNT-IST-01");
             var project2 = await context.Projects.FirstAsync(p => p.ProjectCode == "SNT-IZM-02");
             var manager = await context.Employees.FirstAsync();
-
             var warehouses = new List<Warehouse>
             {
                 new()
@@ -216,8 +215,15 @@ public static class DataSeeder
 
             await context.Warehouses.AddRangeAsync(warehouses);
             await context.SaveChangesAsync();
+        }
 
-            // Örnek stok hareketleri
+        // 7. Örnek stok hareketlerini bağımsız ve idempotent ekle
+        if (!await context.StockMovements.AnyAsync())
+        {
+            var project1 = await context.Projects.FirstAsync(p => p.ProjectCode == "SNT-IST-01");
+            var project2 = await context.Projects.FirstAsync(p => p.ProjectCode == "SNT-IZM-02");
+            var warehouse1 = await context.Warehouses.FirstAsync(w => w.Code == "DEP-IST-01");
+            var warehouse2 = await context.Warehouses.FirstAsync(w => w.Code == "DEP-IZM-02");
             var mat1 = await context.Materials.FirstAsync(m => m.Code == "MLZ-KBA-01");
             var matDemir = await context.Materials.FirstAsync(m => m.Code == "MLZ-DMR-04");
             var matCimento = await context.Materials.FirstAsync(m => m.Code == "MLZ-KBA-03");
@@ -228,7 +234,7 @@ public static class DataSeeder
                 {
                     MovementType = StockMovementType.Giris,
                     ProjectId = project1.Id,
-                    WarehouseId = warehouses[0].Id,
+                    WarehouseId = warehouse1.Id,
                     MaterialId = mat1.Id,
                     Quantity = 120,
                     UnitPrice = mat1.UnitPrice,
@@ -241,7 +247,7 @@ public static class DataSeeder
                 {
                     MovementType = StockMovementType.Giris,
                     ProjectId = project1.Id,
-                    WarehouseId = warehouses[0].Id,
+                    WarehouseId = warehouse1.Id,
                     MaterialId = matDemir.Id,
                     Quantity = 35,
                     UnitPrice = matDemir.UnitPrice,
@@ -254,7 +260,7 @@ public static class DataSeeder
                 {
                     MovementType = StockMovementType.Cikis,
                     ProjectId = project1.Id,
-                    WarehouseId = warehouses[0].Id,
+                    WarehouseId = warehouse1.Id,
                     MaterialId = matDemir.Id,
                     Quantity = 12,
                     UnitPrice = matDemir.UnitPrice,
@@ -267,7 +273,7 @@ public static class DataSeeder
                 {
                     MovementType = StockMovementType.Giris,
                     ProjectId = project2.Id,
-                    WarehouseId = warehouses[1].Id,
+                    WarehouseId = warehouse2.Id,
                     MaterialId = matCimento.Id,
                     Quantity = 200,
                     UnitPrice = matCimento.UnitPrice,
@@ -282,7 +288,7 @@ public static class DataSeeder
             await context.SaveChangesAsync();
         }
 
-        // 7. Örnek Görevleri (WBS Hiyerarşik) Ekle
+        // 8. Örnek Görevleri (WBS Hiyerarşik) Ekle
         if (!await context.ProjectTasks.AnyAsync())
         {
             var project = await context.Projects.FirstAsync(p => p.ProjectCode == "SNT-IST-01");
@@ -353,7 +359,7 @@ public static class DataSeeder
             await context.SaveChangesAsync();
         }
 
-        // 8. İkinci şantiye (SNT-IZM-02) için 3 seviyeli, 18 adet gerçekçi inşaat görevi ekle
+        // İkinci şantiye (SNT-IZM-02) için 3 seviyeli, 18 adet gerçekçi inşaat görevi ekle
         var project2Entity = await context.Projects.FirstOrDefaultAsync(p => p.ProjectCode == "SNT-IZM-02");
         if (project2Entity != null && !await context.ProjectTasks.AnyAsync(t => t.ProjectId == project2Entity.Id))
         {

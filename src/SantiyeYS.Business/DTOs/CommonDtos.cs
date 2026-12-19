@@ -125,7 +125,8 @@ public record MaterialDto(
     MaterialUnit Unit,
     decimal MinimumStockLevel,
     decimal UnitPrice,
-    decimal CurrentStock
+    decimal CurrentStock,
+    string? Description
 );
 
 public record CreateMaterialDto(
@@ -138,6 +139,57 @@ public record CreateMaterialDto(
     string? Description
 );
 
+public record UpdateMaterialDto(
+    int Id,
+    string Code,
+    string Name,
+    MaterialCategory Category,
+    MaterialUnit Unit,
+    decimal MinimumStockLevel,
+    decimal UnitPrice,
+    string? Description
+);
+
+public record WarehouseDto(
+    int Id,
+    string Code,
+    string Name,
+    int? ProjectId,
+    string? ProjectName,
+    string Location,
+    int? ManagerEmployeeId
+);
+
+public record CreateWarehouseDto(
+    string Code,
+    string Name,
+    int? ProjectId,
+    string Location,
+    int? ManagerEmployeeId
+);
+
+public record UpdateWarehouseDto(
+    int Id,
+    string Code,
+    string Name,
+    int? ProjectId,
+    string Location,
+    int? ManagerEmployeeId
+);
+
+public record StockBalanceDto(
+    int MaterialId,
+    string MaterialCode,
+    string MaterialName,
+    MaterialCategory Category,
+    MaterialUnit Unit,
+    int WarehouseId,
+    string WarehouseName,
+    int? ProjectId,
+    decimal CurrentStock,
+    decimal MinimumStockLevel
+);
+
 public record StockMovementDto(
     int Id,
     StockMovementType MovementType,
@@ -145,6 +197,8 @@ public record StockMovementDto(
     string? ProjectName,
     int WarehouseId,
     string WarehouseName,
+    int? DestinationWarehouseId,
+    string? DestinationWarehouseName,
     int MaterialId,
     string MaterialName,
     string MaterialCode,

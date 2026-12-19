@@ -38,6 +38,11 @@ public interface IAuthorizationService
     bool CanManageSubcontractorsAndContracts(RoleType role);
 
     /// <summary>
+    /// Belirtilen rolün malzeme, depo ve stok yönetimi yetkisi olup olmadığını döner.
+    /// </summary>
+    bool CanManageInventory(RoleType role);
+
+    /// <summary>
     /// Belirtilen rolün puantaj girişi/güncelleme yetkisi olup olmadığını döner (Admin, Proje Müdürü, Şantiye Şefi).
     /// </summary>
     bool CanManageAttendance(RoleType role);
@@ -146,6 +151,12 @@ public class AuthorizationService : IAuthorizationService
     public bool CanManageSubcontractorsAndContracts(RoleType role)
     {
         return role is RoleType.Admin or RoleType.ProjeMuduru;
+    }
+
+    /// <inheritdoc />
+    public bool CanManageInventory(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru or RoleType.Depocu;
     }
 
     /// <inheritdoc />

@@ -173,9 +173,9 @@ public partial class MainRibbonForm : RibbonForm
         barBtnSubcontractors.ItemClick += (_, _) => OpenSubcontractorModule();
         barBtnContracts.ItemClick += (_, _) => OpenContractModule();
         barBtnProgressPayments.ItemClick += (_, _) => OpenProgressPaymentModule();
-        barBtnMaterials.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Malzeme Kataloğu", "İnşaat malzemeleri ve kritik stok tanımları.");
-        barBtnStockMovements.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Stok Hareketleri", "Giriş, çıkış ve depolar arası transfer işlemleri.");
-        barBtnWarehouses.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Şantiye Depoları", "Merkez ve saha depo tanımları.");
+        barBtnMaterials.ItemClick += (_, _) => OpenMaterialModule();
+        barBtnStockMovements.ItemClick += (_, _) => OpenStockModule();
+        barBtnWarehouses.ItemClick += (_, _) => OpenWarehouseModule();
         barBtnPurchaseRequests.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Satın Alma Talepleri", "Şantiyelerden gelen malzeme talepleri.");
         barBtnPurchaseOrders.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Satın Alma Siparişleri", "Tedarikçi sipariş ve teslimat takibi.");
         barBtnEquipments.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Equipment, "İş Makineleri & Ekipman", "Makine parkı ve saatlik maliyet bilgileri.");
@@ -504,6 +504,60 @@ public partial class MainRibbonForm : RibbonForm
         }
 
         var control = _serviceProvider.GetRequiredService<ProgressPaymentModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private MaterialModuleControl OpenMaterialModule()
+    {
+        const string key = "Module_Materials";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (MaterialModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<MaterialModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private WarehouseModuleControl OpenWarehouseModule()
+    {
+        const string key = "Module_Warehouses";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (WarehouseModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<WarehouseModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private StockModuleControl OpenStockModule()
+    {
+        const string key = "Module_Stock";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (StockModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<StockModuleControl>();
         var document = tabbedView.AddDocument(control);
         document.Caption = control.ModuleTitle;
         document.Tag = key;

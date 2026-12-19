@@ -169,6 +169,7 @@ dotnet run --project src/SantiyeYS.UI
   - Durum akışı: `Taslak -> İncelemede -> Onaylandı -> Ödendi` (geri dönüş yalnızca `İncelemede -> Taslak`).
   - `IDeductionRule` stratejileri: Teminat Kesintisi, Avans Mahsubu, Damga Vergisi (binde 9,48), opsiyonel Stopaj ve KDV (%20). Tüm oranlar `ProgressPaymentRates` sınıfında toplanmıştır *(örnek oranlardır, yürürlükteki mevzuata göre güncellenmelidir)*.
   - Yetki: `Admin` ve `ProjeMuduru` onaylar/ödendi işaretler; `SantiyeSefi` taslak oluşturup metraj girebilir.
+- **Modül Arayüzleri**: Taşeron listesi, sözleşme ve alt poz kalemleri, hakediş kümülatif metrajı, kesinti/net özeti ve duruma göre iş akışı düğmeleri Ribbon üzerinden açılır. Ekranlar servis katmanını kullanır; yetkisiz işlemler devre dışı bırakılır ve her modül tek sekme olarak açılır.
 
 ---
 

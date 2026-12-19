@@ -27,13 +27,20 @@ public interface ISubcontractorService
 public partial class SubcontractorService : ISubcontractorService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ISessionContext? _sessionContext;
+    private readonly IAuthorizationService? _authorizationService;
 
     [GeneratedRegex(@"^(\+90|0)?5\d{9}$|^(\+90|0)?\d{10}$")]
     private static partial Regex TurkishPhoneRegex();
 
-    public SubcontractorService(IUnitOfWork unitOfWork)
+    public SubcontractorService(
+        IUnitOfWork unitOfWork,
+        ISessionContext? sessionContext = null,
+        IAuthorizationService? authorizationService = null)
     {
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _sessionContext = sessionContext;
+        _authorizationService = authorizationService;
     }
 
     public async Task<IReadOnlyList<SubcontractorDto>> GetAllSubcontractorsAsync(string? searchTerm = null, CancellationToken cancellationToken = default)
@@ -64,6 +71,7 @@ public partial class SubcontractorService : ISubcontractorService
 
     public async Task<SubcontractorDto> CreateSubcontractorAsync(CreateSubcontractorDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         await ValidateAsync(null, dto.CompanyName, dto.ContactPerson, dto.PhoneNumber, dto.Email, dto.TaxNumber, dto.TradeCategory, cancellationToken);
 
         var entity = new Subcontractor
@@ -87,6 +95,7 @@ public partial class SubcontractorService : ISubcontractorService
 
     public async Task<SubcontractorDto> UpdateSubcontractorAsync(UpdateSubcontractorDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var entity = await _unitOfWork.Repository<Subcontractor>().GetByIdAsync(dto.Id, cancellationToken);
         if (entity == null)
         {
@@ -113,6 +122,7 @@ public partial class SubcontractorService : ISubcontractorService
 
     public async Task DeleteSubcontractorAsync(int id, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var entity = await _unitOfWork.Repository<Subcontractor>().GetByIdAsync(id, cancellationToken);
         if (entity == null)
         {
@@ -138,6 +148,16 @@ public partial class SubcontractorService : ISubcontractorService
 
         _unitOfWork.Repository<Subcontractor>().Delete(entity);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    private void EnsureManagePermission()
+    {
+        if (_sessionContext?.CurrentRole is { } role &&
+            _authorizationService != null &&
+            !_authorizationService.CanManageSubcontractorsAndContracts(role))
+        {
+            throw new BusinessException("Taşeron yönetimi için yetkiniz bulunmamaktadır.", "AUTH_FORBIDDEN");
+        }
     }
 
     private async Task ValidateAsync(

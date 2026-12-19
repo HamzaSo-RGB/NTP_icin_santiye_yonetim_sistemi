@@ -28,10 +28,17 @@ public interface IContractService
 public class ContractService : IContractService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ISessionContext? _sessionContext;
+    private readonly IAuthorizationService? _authorizationService;
 
-    public ContractService(IUnitOfWork unitOfWork)
+    public ContractService(
+        IUnitOfWork unitOfWork,
+        ISessionContext? sessionContext = null,
+        IAuthorizationService? authorizationService = null)
     {
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _sessionContext = sessionContext;
+        _authorizationService = authorizationService;
     }
 
     public async Task<IReadOnlyList<ContractDto>> GetContractsByProjectAsync(int? projectId = null, CancellationToken cancellationToken = default)
@@ -104,6 +111,7 @@ public class ContractService : IContractService
 
     public async Task<ContractDto> CreateContractAsync(CreateContractDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         await ValidateContractHeaderAsync(null, dto.ContractNumber, dto.Title, dto.StartDate, dto.EndDate, dto.RetentionRate, cancellationToken);
 
         if (dto.Items == null || dto.Items.Count == 0)
@@ -151,6 +159,7 @@ public class ContractService : IContractService
 
     public async Task<ContractDto> UpdateContractAsync(UpdateContractDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var contract = await _unitOfWork.Repository<Contract>().GetByIdAsync(dto.Id, cancellationToken);
         if (contract == null)
         {
@@ -174,6 +183,7 @@ public class ContractService : IContractService
 
     public async Task DeleteContractAsync(int id, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var contract = await _unitOfWork.Repository<Contract>().GetByIdAsync(id, cancellationToken);
         if (contract == null)
         {
@@ -192,6 +202,7 @@ public class ContractService : IContractService
 
     public async Task<ContractItemDto> AddContractItemAsync(int contractId, CreateContractItemDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var contract = await _unitOfWork.Repository<Contract>().GetByIdAsync(contractId, cancellationToken);
         if (contract == null)
         {
@@ -221,6 +232,7 @@ public class ContractService : IContractService
 
     public async Task<ContractItemDto> UpdateContractItemAsync(UpdateContractItemDto dto, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var item = await _unitOfWork.Repository<ContractItem>().GetByIdAsync(dto.Id, cancellationToken);
         if (item == null)
         {
@@ -262,6 +274,7 @@ public class ContractService : IContractService
 
     public async Task DeleteContractItemAsync(int itemId, CancellationToken cancellationToken = default)
     {
+        EnsureManagePermission();
         var item = await _unitOfWork.Repository<ContractItem>().GetByIdAsync(itemId, cancellationToken);
         if (item == null)
         {
@@ -283,6 +296,16 @@ public class ContractService : IContractService
         _unitOfWork.Repository<ContractItem>().Delete(item);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await RecalculateContractTotalAsync(item.ContractId, cancellationToken);
+    }
+
+    private void EnsureManagePermission()
+    {
+        if (_sessionContext?.CurrentRole is { } role &&
+            _authorizationService != null &&
+            !_authorizationService.CanManageSubcontractorsAndContracts(role))
+        {
+            throw new BusinessException("Sözleşme yönetimi için yetkiniz bulunmamaktadır.", "AUTH_FORBIDDEN");
+        }
     }
 
     private async Task RecalculateContractTotalAsync(int contractId, CancellationToken cancellationToken)

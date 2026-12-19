@@ -33,6 +33,11 @@ public interface IAuthorizationService
     bool CanManageEmployeesAndAdvances(RoleType role);
 
     /// <summary>
+    /// Belirtilen rolün taşeron ve sözleşme yönetimi yetkisi olup olmadığını döner.
+    /// </summary>
+    bool CanManageSubcontractorsAndContracts(RoleType role);
+
+    /// <summary>
     /// Belirtilen rolün puantaj girişi/güncelleme yetkisi olup olmadığını döner (Admin, Proje Müdürü, Şantiye Şefi).
     /// </summary>
     bool CanManageAttendance(RoleType role);
@@ -85,6 +90,7 @@ public class AuthorizationService : IAuthorizationService
             AppModule.Projects,
             AppModule.TasksAndReports,
             AppModule.HumanResources,
+            AppModule.Subcontractors,
             AppModule.Equipment,
             AppModule.SafetyAndQuality,
             AppModule.AiAssistant
@@ -132,6 +138,12 @@ public class AuthorizationService : IAuthorizationService
 
     /// <inheritdoc />
     public bool CanManageEmployeesAndAdvances(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru;
+    }
+
+    /// <inheritdoc />
+    public bool CanManageSubcontractorsAndContracts(RoleType role)
     {
         return role is RoleType.Admin or RoleType.ProjeMuduru;
     }

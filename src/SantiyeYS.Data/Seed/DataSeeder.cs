@@ -912,6 +912,163 @@ public static class DataSeeder
             }
             await context.SaveChangesAsync();
         }
+
+        // 13. Tedarikçileri bağımsız ve idempotent ekle
+        if (!await context.Suppliers.AnyAsync())
+        {
+            var suppliers = new List<Supplier>
+            {
+                new() { CompanyName = "Anadolu Yapı Market A.Ş.", ContactPerson = "Murat Aksoy", PhoneNumber = "02125551001", Email = "satis@anadoluyapi.local", TaxNumber = BuildSyntheticVkn(4), TaxOffice = "Başakşehir", Address = "İstanbul" },
+                new() { CompanyName = "Ege Elektrik Tedarik Ltd. Şti.", ContactPerson = "Derya Şen", PhoneNumber = "02325551002", Email = "teklif@egeelektrik.local", TaxNumber = BuildSyntheticVkn(5), TaxOffice = "Bornova", Address = "İzmir" },
+                new() { CompanyName = "Marmara Demir Çelik A.Ş.", ContactPerson = "Ömer Kılıç", PhoneNumber = "02625551003", Email = "siparis@marmarademir.local", TaxNumber = BuildSyntheticVkn(6), TaxOffice = "Gebze", Address = "Kocaeli" },
+                new() { CompanyName = "Kent Mekanik Malzeme Ltd. Şti.", ContactPerson = "Esra Yalçın", PhoneNumber = "03125551004", Email = "bilgi@kentmekanik.local", TaxNumber = BuildSyntheticVkn(7), TaxOffice = "Çankaya", Address = "Ankara" }
+            };
+            await context.Suppliers.AddRangeAsync(suppliers);
+            await context.SaveChangesAsync();
+        }
+
+        // 14. Satın alma talebi üst kayıtlarını ekle
+        if (!await context.PurchaseRequests.AnyAsync())
+        {
+            var project1 = await context.Projects.FirstAsync(project => project.ProjectCode == "SNT-IST-01");
+            var project2 = await context.Projects.FirstAsync(project => project.ProjectCode == "SNT-IZM-02");
+            var requester = await context.Users.FirstAsync(user => user.Username == "sefi_mehmet");
+            var requests = new List<PurchaseRequest>
+            {
+                new() { ProjectId = project1.Id, RequestNumber = "PR-2026-SEED-001", RequestedByUserId = requester.Id, RequestDate = DateTime.UtcNow.AddDays(-12), RequiredDate = DateTime.UtcNow.AddDays(10), Status = PurchaseRequestStatus.Onaylandi, Description = "Kaba yapı demir ihtiyacı" },
+                new() { ProjectId = project1.Id, RequestNumber = "PR-2026-SEED-002", RequestedByUserId = requester.Id, RequestDate = DateTime.UtcNow.AddDays(-10), RequiredDate = DateTime.UtcNow.AddDays(14), Status = PurchaseRequestStatus.Onaylandi, Description = "Şantiye çimento stoku" },
+                new() { ProjectId = project2.Id, RequestNumber = "PR-2026-SEED-003", RequestedByUserId = requester.Id, RequestDate = DateTime.UtcNow.AddDays(-8), RequiredDate = DateTime.UtcNow.AddDays(20), Status = PurchaseRequestStatus.Onaylandi, Description = "Elektrik tesisatı kablosu" },
+                new() { ProjectId = project1.Id, RequestNumber = "PR-2026-SEED-004", RequestedByUserId = requester.Id, RequestDate = DateTime.UtcNow.AddDays(-3), RequiredDate = DateTime.UtcNow.AddDays(7), Status = PurchaseRequestStatus.Beklemede, Description = "Beton döküm planlaması" },
+                new() { ProjectId = project2.Id, RequestNumber = "PR-2026-SEED-005", RequestedByUserId = requester.Id, RequestDate = DateTime.UtcNow.AddDays(-2), RequiredDate = DateTime.UtcNow.AddDays(9), Status = PurchaseRequestStatus.Reddedildi, Description = "Mekanik tesisat boru talebi" }
+            };
+            await context.PurchaseRequests.AddRangeAsync(requests);
+            await context.SaveChangesAsync();
+        }
+
+        // 15. Satın alma talep kalemlerini ebeveyn kayıtlar kaydedildikten sonra ekle
+        if (!await context.PurchaseRequestItems.AnyAsync())
+        {
+            var requests = await context.PurchaseRequests.OrderBy(request => request.RequestNumber).Take(5).ToListAsync();
+            var materials = await context.Materials.ToDictionaryAsync(material => material.Code);
+            if (requests.Count == 5)
+            {
+                var requestItems = new List<PurchaseRequestItem>
+                {
+                    new() { PurchaseRequestId = requests[0].Id, MaterialId = materials["MLZ-DMR-04"].Id, RequestedQuantity = 80, Unit = MaterialUnit.Ton.ToString(), Description = "Q14 donatı demiri" },
+                    new() { PurchaseRequestId = requests[1].Id, MaterialId = materials["MLZ-KBA-03"].Id, RequestedQuantity = 100, Unit = MaterialUnit.Torba.ToString(), Description = "50 kg çimento torbası" },
+                    new() { PurchaseRequestId = requests[2].Id, MaterialId = materials["MLZ-ELK-01"].Id, RequestedQuantity = 500, Unit = MaterialUnit.Metre.ToString(), Description = "Halojensiz tesisat kablosu" },
+                    new() { PurchaseRequestId = requests[3].Id, MaterialId = materials["MLZ-KBA-01"].Id, RequestedQuantity = 50, Unit = MaterialUnit.Metrekup.ToString(), Description = "C30/37 hazır beton" },
+                    new() { PurchaseRequestId = requests[4].Id, MaterialId = materials["MLZ-MEK-01"].Id, RequestedQuantity = 100, Unit = MaterialUnit.Metre.ToString(), Description = "PPRC kompozit boru" }
+                };
+                await context.PurchaseRequestItems.AddRangeAsync(requestItems);
+                await context.SaveChangesAsync();
+            }
+        }
+
+        // 16. Sipariş üst kayıtlarını talep ve tedarikçi kayıtlarından sonra ekle
+        if (!await context.PurchaseOrders.AnyAsync())
+        {
+            var requests = await context.PurchaseRequests
+                .Where(request => request.RequestNumber.StartsWith("PR-2026-SEED-00") && request.Status == PurchaseRequestStatus.Onaylandi)
+                .OrderBy(request => request.RequestNumber)
+                .Take(3)
+                .ToListAsync();
+            var suppliers = await context.Suppliers.OrderBy(supplier => supplier.Id).Take(3).ToListAsync();
+            if (requests.Count == 3 && suppliers.Count == 3)
+            {
+                var orders = requests.Select((request, index) => new PurchaseOrder
+                {
+                    OrderNumber = $"PO-2026-SEED-00{index + 1}",
+                    PurchaseRequestId = request.Id,
+                    SupplierId = suppliers[index].Id,
+                    OrderDate = DateTime.UtcNow.AddDays(-7 + index),
+                    ExpectedDeliveryDate = DateTime.UtcNow.AddDays(8 + index),
+                    Status = PurchaseOrderStatus.TedarikciyeGonderildi,
+                    DeliveryAddress = request.ProjectId == requests[0].ProjectId ? "Aktif şantiye depo sahası" : "Ege Vizyon şantiye depo sahası"
+                }).ToList();
+                await context.PurchaseOrders.AddRangeAsync(orders);
+                foreach (var request in requests)
+                {
+                    request.Status = PurchaseRequestStatus.SipariseDonustu;
+                }
+                await context.SaveChangesAsync();
+            }
+        }
+
+        // 17. Sipariş kalemlerini sipariş üst kayıtları kaydedildikten sonra ekle
+        if (!await context.PurchaseOrderItems.AnyAsync())
+        {
+            var orders = await context.PurchaseOrders
+                .Where(order => order.OrderNumber.StartsWith("PO-2026-SEED-00"))
+                .Include(order => order.PurchaseRequest)
+                .OrderBy(order => order.OrderNumber)
+                .ToListAsync();
+            int[] orderRequestIds = orders
+                .Where(order => order.PurchaseRequestId.HasValue)
+                .Select(order => order.PurchaseRequestId!.Value)
+                .ToArray();
+            var requestItems = await context.PurchaseRequestItems
+                .Where(item => orderRequestIds.Contains(item.PurchaseRequestId))
+                .Include(item => item.Material)
+                .ToListAsync();
+            var orderItems = new List<PurchaseOrderItem>();
+            foreach (var order in orders)
+            {
+                var requestLines = requestItems.Where(item => item.PurchaseRequestId == order.PurchaseRequestId);
+                foreach (var requestLine in requestLines)
+                {
+                    decimal unitPrice = requestLine.Material.UnitPrice;
+                    orderItems.Add(new PurchaseOrderItem
+                    {
+                        PurchaseOrderId = order.Id,
+                        MaterialId = requestLine.MaterialId,
+                        Quantity = requestLine.RequestedQuantity,
+                        UnitPrice = unitPrice,
+                        TotalPrice = requestLine.RequestedQuantity * unitPrice,
+                        DeliveredQuantity = 0
+                    });
+                    order.TotalAmount += requestLine.RequestedQuantity * unitPrice;
+                }
+            }
+            if (orderItems.Count > 0)
+            {
+                await context.PurchaseOrderItems.AddRangeAsync(orderItems);
+                await context.SaveChangesAsync();
+            }
+        }
+
+        // 18. Örnek kısmi teslimatı stok giriş hareketi olarak idempotent ekle
+        const string seededDeliveryNumber = "TES-PO-2026-SEED-001";
+        if (!await context.StockMovements.AnyAsync(movement => movement.DocumentNumber == seededDeliveryNumber))
+        {
+            var order = await context.PurchaseOrders.FirstOrDefaultAsync(item => item.OrderNumber == "PO-2026-SEED-001");
+            if (order?.PurchaseRequestId is int requestId)
+            {
+                var request = await context.PurchaseRequests.FirstAsync(item => item.Id == requestId);
+                var orderItem = await context.PurchaseOrderItems.FirstOrDefaultAsync(item => item.PurchaseOrderId == order.Id);
+                var warehouse = await context.Warehouses.FirstOrDefaultAsync(item => item.ProjectId == request.ProjectId);
+                if (orderItem != null && warehouse != null && orderItem.Quantity > 20)
+                {
+                    decimal delivered = 20;
+                    orderItem.DeliveredQuantity = delivered;
+                    order.Status = PurchaseOrderStatus.KismiTeslim;
+                    await context.StockMovements.AddAsync(new StockMovement
+                    {
+                        MovementType = StockMovementType.Giris,
+                        ProjectId = request.ProjectId,
+                        WarehouseId = warehouse.Id,
+                        MaterialId = orderItem.MaterialId,
+                        Quantity = delivered,
+                        UnitPrice = orderItem.UnitPrice,
+                        TotalAmount = delivered * orderItem.UnitPrice,
+                        MovementDate = DateTime.UtcNow.AddDays(-1),
+                        DocumentNumber = seededDeliveryNumber,
+                        Description = "PO-2026-SEED-001 siparişinin örnek kısmi teslimatı"
+                    });
+                    await context.SaveChangesAsync();
+                }
+            }
+        }
     }
 
     private static string BuildSyntheticVkn(int index)

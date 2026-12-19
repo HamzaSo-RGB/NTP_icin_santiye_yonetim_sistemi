@@ -176,8 +176,8 @@ public partial class MainRibbonForm : RibbonForm
         barBtnMaterials.ItemClick += (_, _) => OpenMaterialModule();
         barBtnStockMovements.ItemClick += (_, _) => OpenStockModule();
         barBtnWarehouses.ItemClick += (_, _) => OpenWarehouseModule();
-        barBtnPurchaseRequests.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Satın Alma Talepleri", "Şantiyelerden gelen malzeme talepleri.");
-        barBtnPurchaseOrders.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.InventoryAndProcurement, "Satın Alma Siparişleri", "Tedarikçi sipariş ve teslimat takibi.");
+        barBtnPurchaseRequests.ItemClick += (_, _) => OpenPurchaseRequestModule();
+        barBtnPurchaseOrders.ItemClick += (_, _) => OpenPurchaseOrderModule();
         barBtnEquipments.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Equipment, "İş Makineleri & Ekipman", "Makine parkı ve saatlik maliyet bilgileri.");
         barBtnEquipmentAssignments.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Equipment, "Saha Zimmetleri", "Ekipmanların şantiye ve operatör atamaları.");
         barBtnEquipmentMaintenances.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.Equipment, "Bakım & Onarım Takibi", "Periyodik bakım ve arıza kayıtları.");
@@ -558,6 +558,42 @@ public partial class MainRibbonForm : RibbonForm
         }
 
         var control = _serviceProvider.GetRequiredService<StockModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private PurchaseRequestModuleControl OpenPurchaseRequestModule()
+    {
+        const string key = "Module_PurchaseRequests";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (PurchaseRequestModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<PurchaseRequestModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private PurchaseOrderModuleControl OpenPurchaseOrderModule()
+    {
+        const string key = "Module_PurchaseOrders";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (PurchaseOrderModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<PurchaseOrderModuleControl>();
         var document = tabbedView.AddDocument(control);
         document.Caption = control.ModuleTitle;
         document.Tag = key;

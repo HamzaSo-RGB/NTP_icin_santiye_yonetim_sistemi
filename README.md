@@ -178,6 +178,14 @@ dotnet run --project src/SantiyeYS.UI
 - **Arayüz**: Malzeme kataloğu, depo yönetimi ve depo bazlı stok durumu/hareket ekranları; filtre, arama, gruplama ve Excel aktarımı içerir. Minimum stok altı bakiyeler kırmızı vurgulanır. Ribbon, Depocu rolünde de görünür.
 - **Seed**: Katalog, depolar ve örnek stok hareketleri tablo bazında boşsa yüklenir; depo kayıtları stok hareketlerinden önce kaydedilir.
 
+## 🛒 Faz 5-C: Satın Alma ve Teslim Alma
+
+- **Servisler**: `ISupplierService`, `IPurchaseRequestService` ve `IPurchaseOrderService`; tedarikçi CRUD, talep durumu geçişleri, onaylı talebi siparişe dönüştürme ve kısmi teslimatı yönetir.
+- **Talep Akışı**: `Taslak -> Onay Bekliyor -> Onaylandı/Reddedildi`; yalnızca onaylanmış talep siparişe çevrilebilir. Geçersiz geçişler `BusinessException` üretir.
+- **Sipariş ve Teslimat**: Sipariş durumu açık, kısmen teslim, tamamlandı veya iptal olabilir. Teslim miktarı sipariş miktarını aşamaz; her teslimat depo ve proje bağlantılı otomatik stok giriş hareketi oluşturur.
+- **Tedarikçi Doğrulama**: Girilen vergi numarası mevcut `TurkishTaxNumberValidator` ile doğrulanır; sipariş ilişkisi bulunan tedarikçi silinemez.
+- **Arayüz ve Seed**: Talepler ve sipariş modülleri Ribbon üzerinden açılır; sipariş ekranından teslim alma ve tedarikçi yönetimi pencerelerine erişilir. Tablolar filtre, arama, gruplama ve Excel aktarımı sunar. Seed'de 4 tedarikçi, 5 talep, 3 sipariş ve bir kısmi teslimat bulunur.
+
 ---
 
 ## 🔑 Demo Kullanıcı Giriş Bilgileri

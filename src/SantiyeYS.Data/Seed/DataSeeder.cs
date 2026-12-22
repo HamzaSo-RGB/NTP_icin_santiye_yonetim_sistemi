@@ -1806,7 +1806,7 @@ public static class DataSeeder
         var centralWarehouse = warehouses["DEP-MERKEZ-01"];
         var siteWarehouseCodes = new[] { "DEP-IST-01", "DEP-IZM-02", "DEP-ANK-03", "DEP-BRS-04", "DEP-ANT-05" };
         var centralMaterials = Enumerable.Range(0, 5)
-            .Select(index => materials[$"MLZ-SEED-{(index + 1) * 5:000}"])
+            .Select(index => materials[$"MLZ-SEED-{(index + 2) * 5:000}"])
             .ToList();
 
         for (int i = 0; i < centralMaterials.Count; i++)

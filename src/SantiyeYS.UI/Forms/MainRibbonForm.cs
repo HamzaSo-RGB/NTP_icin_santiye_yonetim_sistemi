@@ -49,6 +49,29 @@ public partial class MainRibbonForm : RibbonForm
         InitializeComponent();
         ConfigureActiveProjectLookup();
         RegisterEventHandlers();
+        ConfigureUnavailableModuleButtons();
+    }
+
+    private void ConfigureUnavailableModuleButtons()
+    {
+        var unavailableButtons = new DevExpress.XtraBars.BarButtonItem[]
+        {
+            barBtnEquipments,
+            barBtnEquipmentAssignments,
+            barBtnEquipmentMaintenances,
+            barBtnBudget,
+            barBtnExpenses,
+            barBtnIncidents,
+            barBtnTrainings,
+            barBtnPpe,
+            barBtnInspections,
+            barBtnUsers
+        };
+        foreach (var button in unavailableButtons)
+        {
+            button.Caption = $"{button.Caption} (Yakında)";
+            button.Enabled = false;
+        }
     }
 
     private void ConfigureActiveProjectLookup()

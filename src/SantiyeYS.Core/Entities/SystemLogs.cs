@@ -103,6 +103,11 @@ public class AiChatLog : BaseEntity
     public virtual User? User { get; set; }
 
     /// <summary>
+    /// Sohbetin ait olduğu şantiye.
+    /// </summary>
+    public int? ProjectId { get; set; }
+
+    /// <summary>
     /// Kullanıcının sorduğu soru veya gönderdiği girdi (Prompt).
     /// </summary>
     public string Prompt { get; set; } = string.Empty;

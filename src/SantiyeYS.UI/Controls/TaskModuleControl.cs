@@ -2,6 +2,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGantt;
 using DevExpress.XtraTreeList.Columns;
+using SantiyeYS.AI;
 using SantiyeYS.Business.DTOs;
 using SantiyeYS.Business.Services;
 
@@ -16,8 +17,10 @@ public class TaskModuleControl : BaseModuleControl
     private readonly IEmployeeService _employeeService;
     private readonly ISessionContext _sessionContext;
     private readonly IAuthorizationService _authorizationService;
+    private readonly IAiService _aiService;
 
     private readonly GanttControl _ganttControl;
+    private readonly SimpleButton _riskButton;
     private readonly LabelControl _lblNoProject;
     private readonly RepositoryItemSpinEdit _repoSpinProgress;
     private IReadOnlyList<TaskDto> _currentTasks = Array.Empty<TaskDto>();
@@ -32,12 +35,14 @@ public class TaskModuleControl : BaseModuleControl
         ITaskService taskService,
         IEmployeeService employeeService,
         ISessionContext sessionContext,
-        IAuthorizationService authorizationService)
+        IAuthorizationService authorizationService,
+        IAiService aiService)
     {
         _taskService = taskService ?? throw new ArgumentNullException(nameof(taskService));
         _employeeService = employeeService ?? throw new ArgumentNullException(nameof(employeeService));
         _sessionContext = sessionContext ?? throw new ArgumentNullException(nameof(sessionContext));
         _authorizationService = authorizationService ?? throw new ArgumentNullException(nameof(authorizationService));
+        _aiService = aiService ?? throw new ArgumentNullException(nameof(aiService));
 
         ModuleTitle = "İş Programı & Gantt Çizelgesi";
 
@@ -64,11 +69,14 @@ public class TaskModuleControl : BaseModuleControl
         };
 
         _ganttControl = new GanttControl { Dock = DockStyle.Fill };
+        _riskButton = new SimpleButton { Text = "AI ile gecikme riskini yorumla", Dock = DockStyle.Top, Height = 34 };
+        _riskButton.Click += async (_, _) => await AnalyzeSelectedTaskRiskAsync();
         ConfigureGanttControl();
 
         Controls.Add(_lblNoProject);
         Controls.Add(_ganttControl);
-        _ganttControl.BringToFront();
+        Controls.Add(_riskButton);
+        _riskButton.BringToFront();
 
         _sessionContext.ActiveProjectChanged += OnActiveProjectChanged;
         Disposed += (_, _) => _sessionContext.ActiveProjectChanged -= OnActiveProjectChanged;
@@ -80,6 +88,24 @@ public class TaskModuleControl : BaseModuleControl
         _authorizationService.CanManageTasks(_sessionContext.CurrentRole.Value);
 
     public TaskDto? SelectedTask => _ganttControl.GetFocusedRow() as TaskDto;
+
+    private async Task AnalyzeSelectedTaskRiskAsync()
+    {
+        if (SelectedTask is not { } task)
+        {
+            ShowWarning("Risk yorumu için önce bir görev seçiniz.");
+            return;
+        }
+        try
+        {
+            string risk = await _aiService.AnalyzeTaskRiskAsync(task.Title, task.StartDate, task.EndDate, task.ProgressPercentage);
+            ShowInfo(risk, "Görev Gecikme Riski");
+        }
+        catch (Exception ex)
+        {
+            HandleException(ex, "Görev risk yorumu alınırken hata oluştu.");
+        }
+    }
 
     private void ConfigureGanttControl()
     {
@@ -236,6 +262,7 @@ public class TaskModuleControl : BaseModuleControl
             _currentTasks = Array.Empty<TaskDto>();
             _ganttControl.DataSource = null;
             _ganttControl.Visible = false;
+            _riskButton.Enabled = false;
             _lblNoProject.Visible = true;
             SelectedTaskChanged?.Invoke(this, EventArgs.Empty);
             return;
@@ -243,6 +270,7 @@ public class TaskModuleControl : BaseModuleControl
 
         _lblNoProject.Visible = false;
         _ganttControl.Visible = true;
+        _riskButton.Enabled = true;
 
         _currentTasks = await _taskService.GetTasksByProjectAsync(_sessionContext.ActiveProjectId.Value);
         _ganttControl.DataSource = _currentTasks;

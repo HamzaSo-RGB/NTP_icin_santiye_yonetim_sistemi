@@ -53,6 +53,11 @@ public interface IAuthorizationService
     bool CanManageAttendance(RoleType role);
 
     /// <summary>
+    /// Günlük rapor yazma yetkisini döner.
+    /// </summary>
+    bool CanManageDailyReports(RoleType role);
+
+    /// <summary>
     /// Hakediş taslağı oluşturma ve metraj girme yetkisi (Admin, Proje Müdürü, Şantiye Şefi).
     /// </summary>
     bool CanCreateOrEditProgressPayment(RoleType role);
@@ -172,6 +177,12 @@ public class AuthorizationService : IAuthorizationService
 
     /// <inheritdoc />
     public bool CanManageAttendance(RoleType role)
+    {
+        return role is RoleType.Admin or RoleType.ProjeMuduru or RoleType.SantiyeSefi;
+    }
+
+    /// <inheritdoc />
+    public bool CanManageDailyReports(RoleType role)
     {
         return role is RoleType.Admin or RoleType.ProjeMuduru or RoleType.SantiyeSefi;
     }

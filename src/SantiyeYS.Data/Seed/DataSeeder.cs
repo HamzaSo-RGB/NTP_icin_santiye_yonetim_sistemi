@@ -1070,6 +1070,7 @@ public static class DataSeeder
             }
         }
 
+
         await SeedProjectsAndTasksAsync(context);
         await SeedSubcontractorsAndContractsAsync(context);
         await SeedProgressPaymentsAsync(context);

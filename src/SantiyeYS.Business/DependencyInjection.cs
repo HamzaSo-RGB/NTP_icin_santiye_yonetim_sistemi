@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SantiyeYS.Business.Services;
+using SantiyeYS.Core.Interfaces;
 using SantiyeYS.Data;
 
 namespace SantiyeYS.Business;
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IDailyReportService, DailyReportService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<IAdvanceService, AdvanceService>();
@@ -43,6 +45,9 @@ public static class DependencyInjection
         services.AddScoped<ISupplierService, SupplierService>();
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IReportDataService, ReportDataService>();
+        services.AddScoped<IAssistantFunctionRegistry, AssistantFunctionRegistry>();
 
         return services;
     }

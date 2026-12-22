@@ -1077,6 +1077,7 @@ public static class DataSeeder
         await SeedWarehousesSuppliersAndMaterialsAsync(context);
         await SeedStockMovementsAsync(context);
         await SeedProcurementAsync(context);
+        await SeedDailyReportsAsync(context);
     }
 
     private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
@@ -2080,6 +2081,61 @@ public static class DataSeeder
                 orderItem.DeliveredQuantity = deliveredQuantity;
                 order.Status = definition.Status;
                 await context.SaveChangesAsync();
+            }
+        }
+    }
+
+    private static async Task SeedDailyReportsAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var preparer = await context.Users.FirstOrDefaultAsync(user => user.Username == "sefi_mehmet");
+        if (preparer == null)
+        {
+            throw new InvalidOperationException("Günlük rapor seed verisi için 'sefi_mehmet' kullanıcısı bulunamadı.");
+        }
+
+        string[] weatherConditions = ["Güneşli", "Parçalı bulutlu", "Yağmurlu", "Kapalı", "Rüzgarlı"];
+        string[] workSummaries =
+        [
+            "Kalıp ve donatı imalatları onaylı iş programına uygun biçimde sürdürüldü.",
+            "Elektrik ve mekanik tesisat hatlarında saha montajı ve kalite kontrolleri yapıldı.",
+            "Duvar, sıva ve ince iş ekipleri planlanan mahallerde çalıştı.",
+            "Beton dökümü öncesi hazırlık, numune alma ve kür işlemleri tamamlandı.",
+            "Saha düzenleme, malzeme kabulü ve iş güvenliği kontrolleri gerçekleştirildi."
+        ];
+        var random = new Random(42);
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+
+        foreach (var project in projects)
+        {
+            int reportCount = await context.DailyReports.CountAsync(report => report.ProjectId == project.Id);
+            for (int dayOffset = 20; dayOffset >= 0 && reportCount < 6; dayOffset--)
+            {
+                DateTime reportDate = today.AddDays(-dayOffset);
+                if (await context.DailyReports.AnyAsync(report => report.ProjectId == project.Id && report.ReportDate == reportDate))
+                {
+                    continue;
+                }
+
+                int workersCount = await context.Attendances.CountAsync(attendance =>
+                    attendance.ProjectId == project.Id &&
+                    attendance.Date == reportDate &&
+                    attendance.Status == AttendanceStatus.Geldi);
+                int recordIndex = reportCount + 1;
+                await context.DailyReports.AddAsync(new DailyReport
+                {
+                    ProjectId = project.Id,
+                    ReportDate = reportDate,
+                    WeatherCondition = weatherConditions[random.Next(weatherConditions.Length)],
+                    Temperature = random.Next(-2, 19),
+                    TotalWorkersCount = workersCount,
+                    WorkDoneSummary = workSummaries[(recordIndex + project.Id) % workSummaries.Length],
+                    IssuesAndBlockers = recordIndex % 3 == 0 ? "Malzeme sevkiyatındaki kısa gecikme saha planlamasıyla giderildi." : null,
+                    SafetyNotes = "Günlük toolbox bilgilendirmesi yapıldı; kişisel koruyucu donanım kontrolleri tamamlandı.",
+                    PreparedByUserId = preparer.Id
+                });
+                await context.SaveChangesAsync();
+                reportCount++;
             }
         }
     }

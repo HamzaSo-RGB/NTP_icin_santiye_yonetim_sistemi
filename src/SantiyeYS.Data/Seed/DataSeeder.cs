@@ -1076,6 +1076,7 @@ public static class DataSeeder
         await SeedEmployeesAttendanceAndAdvancesAsync(context);
         await SeedWarehousesSuppliersAndMaterialsAsync(context);
         await SeedStockMovementsAsync(context);
+        await SeedProcurementAsync(context);
     }
 
     private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
@@ -1896,6 +1897,190 @@ public static class DataSeeder
         {
             await context.StockMovements.AddRangeAsync(missingMovements.Skip(index).Take(100));
             await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task SeedProcurementAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var requester = await context.Users.FirstOrDefaultAsync(user => user.Username == "sefi_mehmet");
+        if (requester == null)
+        {
+            throw new InvalidOperationException("Demo satın alma kayıtları için 'sefi_mehmet' kullanıcısı bulunamadı.");
+        }
+
+        var requestDefinitions = new (string Number, string ProjectCode, string MaterialCode, decimal Quantity, PurchaseRequestStatus Status)[]
+        {
+            ("PR-REL-SEED-001", "SNT-IST-01", "MLZ-SEED-001", 42m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-002", "SNT-IZM-02", "MLZ-SEED-012", 18m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-003", "SNT-ANK-03", "MLZ-SEED-019", 240m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-004", "SNT-BRS-04", "MLZ-SEED-027", 160m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-005", "SNT-ANT-05", "MLZ-SEED-035", 90m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-006", "SNT-IST-01", "MLZ-SEED-046", 120m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-007", "SNT-IZM-02", "MLZ-SEED-051", 35m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-008", "SNT-ANK-03", "MLZ-SEED-056", 220m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-009", "SNT-BRS-04", "MLZ-SEED-041", 75m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-010", "SNT-ANT-05", "MLZ-SEED-060", 24m, PurchaseRequestStatus.Taslak)
+        };
+
+        for (int i = 0; i < requestDefinitions.Length; i++)
+        {
+            var definition = requestDefinitions[i];
+            var project = await context.Projects.FirstOrDefaultAsync(item => item.ProjectCode == definition.ProjectCode);
+            var material = await context.Materials.FirstOrDefaultAsync(item => item.Code == definition.MaterialCode);
+            if (project == null || material == null)
+            {
+                throw new InvalidOperationException($"'{definition.Number}' talebi için şantiye veya malzeme bulunamadı.");
+            }
+
+            var request = await context.PurchaseRequests.FirstOrDefaultAsync(item => item.RequestNumber == definition.Number);
+            if (request == null)
+            {
+                request = new PurchaseRequest
+                {
+                    ProjectId = project.Id,
+                    RequestNumber = definition.Number,
+                    RequestedByUserId = requester.Id,
+                    RequestDate = today.AddDays(-20 + i),
+                    RequiredDate = today.AddDays(10 + i),
+                    Status = definition.Status,
+                    Description = "Sentetik demo satın alma talebi"
+                };
+                await context.PurchaseRequests.AddAsync(request);
+                await context.SaveChangesAsync();
+            }
+
+            if (!await context.PurchaseRequestItems.AnyAsync(item => item.PurchaseRequestId == request.Id && item.MaterialId == material.Id))
+            {
+                await context.PurchaseRequestItems.AddAsync(new PurchaseRequestItem
+                {
+                    PurchaseRequestId = request.Id,
+                    MaterialId = material.Id,
+                    RequestedQuantity = definition.Quantity,
+                    Unit = material.Unit.ToString(),
+                    Description = "Şantiye saha ihtiyacı"
+                });
+                await context.SaveChangesAsync();
+            }
+        }
+
+        var orderDefinitions = new (string Number, string? RequestNumber, string ProjectCode, int SupplierIndex, string DirectMaterialCode, decimal DirectQuantity, PurchaseOrderStatus Status)[]
+        {
+            ("PO-REL-SEED-001", "PR-REL-SEED-001", "SNT-IST-01", 0, "", 0m, PurchaseOrderStatus.KismiTeslim),
+            ("PO-REL-SEED-002", "PR-REL-SEED-002", "SNT-IZM-02", 1, "", 0m, PurchaseOrderStatus.KismiTeslim),
+            ("PO-REL-SEED-003", "PR-REL-SEED-003", "SNT-ANK-03", 2, "", 0m, PurchaseOrderStatus.Tamamlandi),
+            ("PO-REL-SEED-004", "PR-REL-SEED-004", "SNT-BRS-04", 3, "", 0m, PurchaseOrderStatus.Tamamlandi),
+            ("PO-REL-SEED-005", "PR-REL-SEED-005", "SNT-ANT-05", 4, "", 0m, PurchaseOrderStatus.TedarikciyeGonderildi),
+            ("PO-REL-SEED-006", "PR-REL-SEED-006", "SNT-IST-01", 5, "", 0m, PurchaseOrderStatus.TedarikciyeGonderildi),
+            ("PO-REL-SEED-007", null, "SNT-ANT-05", 6, "MLZ-SEED-031", 80m, PurchaseOrderStatus.Iptal)
+        };
+        var suppliers = await context.Suppliers.OrderBy(supplier => supplier.Id).ToListAsync();
+        var projects = await context.Projects.ToDictionaryAsync(project => project.ProjectCode);
+
+        for (int i = 0; i < orderDefinitions.Length; i++)
+        {
+            var definition = orderDefinitions[i];
+            if (definition.SupplierIndex >= suppliers.Count)
+            {
+                throw new InvalidOperationException($"'{definition.Number}' siparişi için tedarikçi bulunamadı.");
+            }
+            var project = projects[definition.ProjectCode];
+            var order = await context.PurchaseOrders.FirstOrDefaultAsync(item => item.OrderNumber == definition.Number);
+            if (order == null)
+            {
+                int? requestId = null;
+                if (definition.RequestNumber != null)
+                {
+                    var request = await context.PurchaseRequests.FirstAsync(item => item.RequestNumber == definition.RequestNumber);
+                    requestId = request.Id;
+                    if (request.Status == PurchaseRequestStatus.Onaylandi)
+                    {
+                        request.Status = PurchaseRequestStatus.SipariseDonustu;
+                    }
+                }
+
+                order = new PurchaseOrder
+                {
+                    OrderNumber = definition.Number,
+                    PurchaseRequestId = requestId,
+                    SupplierId = suppliers[definition.SupplierIndex].Id,
+                    OrderDate = today.AddDays(-12 + i),
+                    ExpectedDeliveryDate = today.AddDays(-4 + i),
+                    Status = definition.Status,
+                    DeliveryAddress = $"{project.City} şantiye deposu"
+                };
+                await context.PurchaseOrders.AddAsync(order);
+                await context.SaveChangesAsync();
+            }
+
+            var orderItem = await context.PurchaseOrderItems.FirstOrDefaultAsync(item => item.PurchaseOrderId == order.Id);
+            if (orderItem == null)
+            {
+                Material material;
+                decimal quantity;
+                if (definition.RequestNumber != null)
+                {
+                    var request = await context.PurchaseRequests.FirstAsync(item => item.RequestNumber == definition.RequestNumber);
+                    var requestItem = await context.PurchaseRequestItems
+                        .Include(item => item.Material)
+                        .FirstAsync(item => item.PurchaseRequestId == request.Id);
+                    material = requestItem.Material;
+                    quantity = requestItem.RequestedQuantity;
+                }
+                else
+                {
+                    material = await context.Materials.FirstAsync(item => item.Code == definition.DirectMaterialCode);
+                    quantity = definition.DirectQuantity;
+                }
+
+                orderItem = new PurchaseOrderItem
+                {
+                    PurchaseOrderId = order.Id,
+                    MaterialId = material.Id,
+                    Quantity = quantity,
+                    UnitPrice = material.UnitPrice,
+                    TotalPrice = quantity * material.UnitPrice
+                };
+                await context.PurchaseOrderItems.AddAsync(orderItem);
+                order.TotalAmount = orderItem.TotalPrice;
+                await context.SaveChangesAsync();
+            }
+
+            decimal deliveredQuantity = definition.Status switch
+            {
+                PurchaseOrderStatus.KismiTeslim => Math.Round(orderItem.Quantity * 0.40m, 2),
+                PurchaseOrderStatus.Tamamlandi => orderItem.Quantity,
+                _ => 0m
+            };
+            if (deliveredQuantity > orderItem.Quantity)
+            {
+                deliveredQuantity = orderItem.Quantity;
+            }
+            if (deliveredQuantity > 0)
+            {
+                var deliveryNumber = $"SEED-DEL-{definition.Number}";
+                var delivery = await context.StockMovements.FirstOrDefaultAsync(item => item.DocumentNumber == deliveryNumber);
+                if (delivery == null)
+                {
+                    var warehouse = await context.Warehouses.FirstAsync(item => item.ProjectId == project.Id);
+                    await context.StockMovements.AddAsync(new StockMovement
+                    {
+                        MovementType = StockMovementType.Giris,
+                        ProjectId = project.Id,
+                        WarehouseId = warehouse.Id,
+                        MaterialId = orderItem.MaterialId,
+                        Quantity = deliveredQuantity,
+                        UnitPrice = orderItem.UnitPrice,
+                        TotalAmount = deliveredQuantity * orderItem.UnitPrice,
+                        MovementDate = today.AddDays(-4 + i),
+                        DocumentNumber = deliveryNumber,
+                        Description = $"{definition.Number} siparişinin demo teslimatı"
+                    });
+                }
+                orderItem.DeliveredQuantity = deliveredQuantity;
+                order.Status = definition.Status;
+                await context.SaveChangesAsync();
+            }
         }
     }
 

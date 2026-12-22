@@ -49,6 +49,29 @@ public partial class MainRibbonForm : RibbonForm
         InitializeComponent();
         ConfigureActiveProjectLookup();
         RegisterEventHandlers();
+        ConfigureUnavailableModuleButtons();
+    }
+
+    private void ConfigureUnavailableModuleButtons()
+    {
+        var unavailableButtons = new DevExpress.XtraBars.BarButtonItem[]
+        {
+            barBtnEquipments,
+            barBtnEquipmentAssignments,
+            barBtnEquipmentMaintenances,
+            barBtnBudget,
+            barBtnExpenses,
+            barBtnIncidents,
+            barBtnTrainings,
+            barBtnPpe,
+            barBtnInspections,
+            barBtnUsers
+        };
+        foreach (var button in unavailableButtons)
+        {
+            button.Caption = $"{button.Caption} (Yakında)";
+            button.Enabled = false;
+        }
     }
 
     private void ConfigureActiveProjectLookup()
@@ -63,7 +86,11 @@ public partial class MainRibbonForm : RibbonForm
     {
         Load += MainRibbonForm_Load;
 
-        barBtnRefresh.ItemClick += async (_, _) => await LoadDashboardAndProjectsAsync();
+        barBtnRefresh.ItemClick += async (_, _) =>
+        {
+            await LoadDashboardAndProjectsAsync();
+            await OpenDashboardModule().RefreshDataAsync();
+        };
 
         // Proje / Şantiye modülü ve CRUD düğmeleri
         barBtnProjectList.ItemClick += (_, _) => OpenProjectModule();
@@ -140,7 +167,7 @@ public partial class MainRibbonForm : RibbonForm
             var ctrl = OpenTaskModule();
             ctrl.ExportToExcel();
         };
-        barBtnDailyReports.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.TasksAndReports, "Günlük Şantiye Raporları", "Saha günlük faaliyet, hava durumu ve fotoğraf raporları.");
+        barBtnDailyReports.ItemClick += (_, _) => OpenDailyReportModule();
         barBtnEmployees.ItemClick += (_, _) => OpenEmployeeModule();
         barBtnNewEmployee.ItemClick += async (_, _) =>
         {
@@ -187,7 +214,7 @@ public partial class MainRibbonForm : RibbonForm
         barBtnTrainings.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "İSG Eğitimleri", "Saha çalışanları eğitim ve sertifika takibi.");
         barBtnPpe.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "KKD Zimmet Takibi", "Kişisel koruyucu donanım zimmetleri.");
         barBtnInspections.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "Kalite Denetimi & Punch List", "Saha kalite kontrol tutanakları ve eksik listesi.");
-        barBtnAiAssistant.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.AiAssistant, "Yapay Zeka Şantiye Asistanı", "Günlük rapor özetleme, stok tahmini ve risk analizi.");
+        barBtnAiAssistant.ItemClick += (_, _) => OpenAiAssistantModule();
         barBtnUsers.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SystemSettings, "Kullanıcı Yönetimi", "Sistem kullanıcıları ve rol tanımlamaları.");
 
         // Aktif şantiye seçimi
@@ -207,6 +234,11 @@ public partial class MainRibbonForm : RibbonForm
             _authorizationService.HasModuleAccess(_sessionContext.CurrentRole.Value, AppModule.Projects))
         {
             OpenProjectModule();
+        }
+        if (_sessionContext.CurrentRole.HasValue &&
+            _authorizationService.HasModuleAccess(_sessionContext.CurrentRole.Value, AppModule.Home))
+        {
+            OpenDashboardModule();
         }
     }
 
@@ -401,6 +433,60 @@ public partial class MainRibbonForm : RibbonForm
         barBtnNewEmployee.Enabled = canManage;
         barBtnEditEmployee.Enabled = canManage && hasSelection;
         barBtnDeleteEmployee.Enabled = canManage && hasSelection;
+    }
+
+    private DashboardModuleControl OpenDashboardModule()
+    {
+        const string key = "Module_Dashboard";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (DashboardModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<DashboardModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private DailyReportModuleControl OpenDailyReportModule()
+    {
+        const string key = "Module_DailyReports";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (DailyReportModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<DailyReportModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private AiAssistantModuleControl OpenAiAssistantModule()
+    {
+        const string key = "Module_AiAssistant";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (AiAssistantModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<AiAssistantModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
     }
 
     private AttendanceModuleControl OpenAttendanceModule()

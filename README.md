@@ -67,21 +67,20 @@ Projeyi derleyip çalıştırabilmek için geliştirici makinesinde aşağıdaki
 - **C#**: 13 / .NET 10.0 (`net10.0`, `net10.0-windows`)
 - **Entity Framework Core**: `Microsoft.EntityFrameworkCore.SqlServer` (10.0.15)
 - **Dependency Injection**: `Microsoft.Extensions.DependencyInjection` (10.0.15)
-- **UI Kütüphanesi**: `DevExpress.Win` & `DevExpress.Win.Design` (26.1.6)
+- **UI Kütüphanesi**: `DevExpress.Win`, `DevExpress.Win.Charts`, `DevExpress.Win.Printing` & `DevExpress.Win.Design` (26.1.6)
 
 ---
 
 ## 🚀 Kurulum ve Çalıştırma
 
-### 1. Depoyu Klonlama ve Dal Değiştirme
+### 1. Depoyu Klonlama
 ```bash
 git clone <repo-url>
 cd NTP_icin_santiye_yonetim_sistemi
-git checkout feature/p2-giris-proje
 ```
 
 ### 2. Yapılandırma Dosyası
-Yerel geliştirme ortamınız için kök dizindeki veya UI altındaki `appsettings.example.json` dosyasını `appsettings.Development.json` olarak kopyalayabilir ve bağlantı dizenizi özelleştirebilirsiniz:
+Yerel geliştirme ortamınız için kök dizindeki `appsettings.example.json` dosyasını UI projesindeki `appsettings.Development.json` konumuna kopyalayabilir ve bağlantı dizenizi özelleştirebilirsiniz:
 ```json
 {
   "ConnectionStrings": {
@@ -89,7 +88,13 @@ Yerel geliştirme ortamınız için kök dizindeki veya UI altındaki `appsettin
   }
 }
 ```
-*(Not: `appsettings.Development.json` .gitignore içerisindedir ve repoya commit edilemez.)*
+*(Not: `appsettings.Development.json` .gitignore içerisindedir ve repoya commit edilemez. API anahtarını bu dosyaya ekleyebilir veya önerilen user-secrets yöntemini kullanabilirsiniz.)*
+
+Gemini anahtarını user-secrets'e eklemek için (gerçek anahtarı terminalinize girin; repoya koymayın):
+```bash
+dotnet user-secrets set "AiSettings:ApiKey" "<GEMINI_API_KEY>" --project src/SantiyeYS.UI
+```
+AI anahtarı yalnızca `user-secrets` veya `appsettings.Development.json` kaynağından okunur. Anahtar yoksa uygulama çökmek yerine örnek yanıt veren Fake sağlayıcıyı seçer.
 
 ### 3. Paketleri Geri Yükleme ve Çözümü Derleme
 ```bash
@@ -234,3 +239,37 @@ NTP_icin_santiye_yonetim_sistemi/
 ├── global.json                     # .NET SDK 10.0.302 sabitlemesi
 └── SantiyeYS.slnx                  # .NET 10 Solution Dosyası
 ```
+
+---
+
+## 📆 Modül 6: Günlük Şantiye Raporu
+
+`IDailyReportService` proje ve tarih başına tek rapor, gelecek tarih engeli ve Admin/Proje Müdürü/Şantiye Şefi yazma yetkisi uygular. Rapor; hava durumu, sıcaklık, işçi sayısı, yapılan işler, sorunlar ve İSG notlarını içerir. Fotoğraflar `.jpg`, `.jpeg` veya `.png` biçiminde, en fazla 5 MB olacak şekilde uygulama dizinindeki `uploads/` klasörüne kopyalanır; veritabanında göreli dosya yolu saklanır. Seed verisi fotoğrafsız 10 örnek günlük rapor ekler.
+
+## 🤖 Modül 7: Yapay Zeka
+
+- Gemini REST istemcisi ve anahtar bulunmadığında çalışan `FakeAiService` DI üzerinden seçilir. Günlük rapor taslağı düzenlenebilir; görev ekranında gecikme riski yorumu ve şantiye asistanı bulunur.
+- Asistan yalnızca önceden tanımlı salt-okunur fonksiyonları (kritik stok, geciken görev, aylık hakediş, açık sipariş ve aktif personel sayısı) seçebilir; ham SQL üretmez veya çalıştırmaz.
+- T.C. kimlik numarası ve telefon kalıpları AI isteğinden ve sohbet kaydından önce maskelenir. API anahtarı repoda tutulmaz.
+
+## 📊 Modül 8: Dashboard ve Raporlar
+
+Dashboard sekmesi aktif şantiye için aktif personel, aylık puantaj günü, geciken görev, kritik stok, açık sipariş ve aylık hakediş KPI'larını; görev durumu pasta grafiğini ve aylık hakediş çubuk grafiğini gösterir. Hakediş, stok ve sözleşme özetleri DevExpress yazdırma/dışa aktarma altyapısı ile PDF veya Excel olarak alınabilir; başlık ve oluşturulma tarihi raporda yer alır.
+
+## 🧹 Modül 9: Arayüz Cilalama
+
+Henüz uygulanmamış ekipman, bütçe/gider, İSG, kalite ve kullanıcı yönetimi Ribbon komutları devre dışı ve “Yakında” etiketiyle gösterilir. Tema ve renk paleti seçimi DevExpress Ribbon kontrolleriyle sunulur. Boş şantiye seçimlerinde kullanıcıya Türkçe açıklama gösterilir.
+
+## 🧩 Özellikler ve OOP Kullanımı
+
+- **Özellikler:** Proje/görev yönetimi, personel ve puantaj, avans ve hakediş, taşeron/sözleşme, stok/satın alma, günlük rapor/fotoğraf, Gemini/Fake AI, dashboard ve çok biçimli rapor dışa aktarma.
+- **AI notu:** Yapay zeka hem geliştirme sürecinde hem de uygulamanın çalışma zamanında kullanıldı.
+
+| OOP kavramı | Kullanıldığı yer | Açıklama |
+|---|---|---|
+| Kapsülleme | `BaseEntity`, `AppSession` | Domain durumu ve oturum değişiklikleri kontrollü API'lerle yönetilir. |
+| Kalıtım | `Person` → `Employee`, `BaseModuleControl` → modül kontrolleri | Ortak alan ve davranışlar temel türlerden devralınır. |
+| Soyutlama | `IRepository<T>`, `IUnitOfWork`, `IDailyReportService`, `IAiService`, `IReportExporter` | Katmanlar somut uygulamalardan bağımsız sözleşmelerle konuşur. |
+| Çok biçimlilik | `IPayrollCalculator`, `IDeductionRule`, `IAiService`, `IReportExporter` | Aynı sözleşme farklı hesaplayıcı, AI sağlayıcısı veya çıktı biçimiyle uygulanır. |
+
+**Test/seed notu:** Uygulama başlangıcı ve seed doğrulaması için SQL Server LocalDB (`(localdb)\\mssqllocaldb`) veya SQL Server Express gerekir. İzole mevcut birim testleri ayrıca EF Core InMemory kullanabilir.

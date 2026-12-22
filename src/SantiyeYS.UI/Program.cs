@@ -3,16 +3,20 @@ using DevExpress.Skins;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SantiyeYS.AI;
 using SantiyeYS.Business;
+using SantiyeYS.Core.Interfaces;
+using SantiyeYS.Business.Services;
 using SantiyeYS.Data.Context;
 using SantiyeYS.Data.Seed;
 using SantiyeYS.UI.Controls;
 using SantiyeYS.UI.Forms;
 using SantiyeYS.UI.Helpers;
+using SantiyeYS.UI.Services;
 
 namespace SantiyeYS.UI;
 
-internal static class Program
+internal class Program
 {
     /// <summary>
     /// Uygulamanın ana giriş noktası.
@@ -44,6 +48,12 @@ internal static class Program
             .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
             .AddJsonFile($"appsettings.{environment}.json", optional: true, reloadOnChange: true)
             .Build();
+        var aiConfigurationBuilder = new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory);
+        if (string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            aiConfigurationBuilder.AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: true);
+        }
+        var aiConfiguration = aiConfigurationBuilder.AddUserSecrets<Program>(optional: true).Build();
 
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? "Server=(localdb)\\mssqllocaldb;Database=SantiyeYS_Db;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True;";
@@ -51,12 +61,21 @@ internal static class Program
         // Dependency Injection (DI) Konteynerini kur
         var services = new ServiceCollection();
         services.AddBusinessServices(connectionString);
+        services.AddScoped<IAiReadOnlyDataProvider, AiReadOnlyDataProvider>();
+        services.AddScoped<IAiChatLogStore, AiChatLogStore>();
+        services.AddScoped<Func<int?>>(provider => () => provider.GetRequiredService<ISessionContext>().CurrentUser?.Id);
+        services.AddScoped<IReportExporter, PdfReportExporter>();
+        services.AddScoped<IReportExporter, ExcelReportExporter>();
+        services.AddAiServices(aiConfiguration);
 
         // UI Formları ve Modül Kontrolleri
         services.AddTransient<LoginForm>();
         services.AddTransient<MainRibbonForm>();
         services.AddTransient<ProjectListControl>();
         services.AddTransient<TaskModuleControl>();
+        services.AddTransient<DailyReportModuleControl>();
+        services.AddTransient<AiAssistantModuleControl>();
+        services.AddTransient<DashboardModuleControl>();
         services.AddTransient<EmployeeListControl>();
         services.AddTransient<AttendanceModuleControl>();
         services.AddTransient<AdvanceControl>();

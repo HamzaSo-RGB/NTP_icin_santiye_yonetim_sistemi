@@ -1073,6 +1073,7 @@ public static class DataSeeder
         await SeedProjectsAndTasksAsync(context);
         await SeedSubcontractorsAndContractsAsync(context);
         await SeedProgressPaymentsAsync(context);
+        await SeedEmployeesAttendanceAndAdvancesAsync(context);
     }
 
     private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
@@ -1388,6 +1389,213 @@ public static class DataSeeder
                 payment.NetAmount = payment.GrossAmount - payment.TotalDeductions + payment.VatAmount;
                 await context.SaveChangesAsync();
             }
+        }
+    }
+
+    private static async Task SeedEmployeesAttendanceAndAdvancesAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var names = new (string FirstName, string LastName)[]
+        {
+            ("Mert", "Kara"), ("Onur", "Erdem"), ("Deniz", "Acar"), ("Barış", "Güneş"), ("Kaan", "Özkan"),
+            ("Eren", "Yalçın"), ("Aras", "Şimşek"), ("Bora", "Polat"), ("Umut", "Kurt"), ("Tuna", "Avcı"),
+            ("Kerem", "Kılıç"), ("Oğuz", "Yalçınkaya"), ("Tolga", "Akın"), ("Cihan", "Eroğlu"), ("Furkan", "Keskin"),
+            ("Batuhan", "Aktaş"), ("Yasin", "Çakır"), ("Volkan", "Özer"), ("Serhat", "Bulut"), ("Alper", "Aydın"),
+            ("Sami", "Karaca"), ("Eray", "Doğan"), ("Gökhan", "Tekin"), ("Orhan", "Duman"), ("Hakan", "Taş"),
+            ("Berk", "Kaplan"), ("Ulaş", "Arslan"), ("Efe", "Yılmaz"), ("Yiğit", "Güler"), ("Özgür", "Sezer"),
+            ("Cemil", "Yüce"), ("Emir", "Turan"), ("Okan", "Ekinci"), ("Kadir", "Toprak"), ("Sinan", "Sönmez"),
+            ("Levent", "Çelik"), ("Mahir", "Bayram"), ("Serkan", "Baş"), ("Ahmet", "Işık"), ("Fırat", "Çalışkan"),
+            ("Taylan", "Şen"), ("Murat", "Öztürk"), ("Kubilay", "Özdemir"), ("Berkay", "Şahin"), ("Hüseyin", "Altın"),
+            ("Kemal", "Gök"), ("İlker", "Başaran"), ("Erdem", "Güven"), ("Sercan", "Alkan"), ("Rıza", "Karabulut")
+        };
+        string[] titles = ["Formen", "Usta", "Kalfa", "Kalıpçı", "Demirci", "Elektrikçi", "Tesisatçı", "Operatör", "İşçi", "Güvenlik"];
+        decimal[] wages = [2600m, 2200m, 1900m, 1850m, 1950m, 2100m, 2150m, 2700m, 1500m, 1600m];
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+        var subcontractors = await context.Subcontractors.OrderBy(subcontractor => subcontractor.Id).ToListAsync();
+        var employees = await context.Employees.OrderBy(employee => employee.Id).ToListAsync();
+        var projectCounts = projects.ToDictionary(project => project.Id, project => employees.Count(employee => employee.ProjectId == project.Id));
+        var usedIdentityNumbers = employees.Select(employee => employee.IdentityNumber).ToHashSet(StringComparer.Ordinal);
+        var assignedSubcontractorCount = employees.Count(employee => employee.SubcontractorId.HasValue);
+        int identityIndex = 21;
+        int newEmployeeIndex = 0;
+
+        foreach (var name in names)
+        {
+            if (employees.Count >= 70)
+            {
+                break;
+            }
+            if (employees.Any(employee => employee.FirstName == name.FirstName && employee.LastName == name.LastName))
+            {
+                continue;
+            }
+
+            var project = projects
+                .OrderBy(item => projectCounts[item.Id])
+                .ThenBy(item => item.ProjectCode)
+                .First();
+            string identityNumber;
+            do
+            {
+                identityNumber = BuildSyntheticTckn(identityIndex++);
+            }
+            while (usedIdentityNumbers.Contains(identityNumber));
+
+            int titleIndex = newEmployeeIndex % titles.Length;
+            DateTime hireDate = newEmployeeIndex switch
+            {
+                0 or 1 or 2 => today.AddDays(-180),
+                3 => today.AddDays(-7),
+                4 => today.AddDays(-16),
+                5 => today.AddDays(-25),
+                _ => today.AddDays(-90 - (newEmployeeIndex * 11 % 240))
+            };
+            DateTime? terminationDate = newEmployeeIndex < 3 ? today.AddDays(-20 - newEmployeeIndex * 10) : null;
+            int? subcontractorId = assignedSubcontractorCount < 20 && subcontractors.Count > 0
+                ? subcontractors[newEmployeeIndex % subcontractors.Count].Id
+                : null;
+
+            var employee = new Employee
+            {
+                FirstName = name.FirstName,
+                LastName = name.LastName,
+                IdentityNumber = identityNumber,
+                PhoneNumber = $"0555{employees.Count + 1:0000000}",
+                Email = $"personel{employees.Count + 1}@santiyeys.local",
+                Address = $"{project.City} şantiye lojmanları",
+                Title = titles[titleIndex],
+                DailyWage = wages[titleIndex],
+                Team = $"{titles[titleIndex]} Ekibi",
+                ProjectId = project.Id,
+                SubcontractorId = subcontractorId,
+                HireDate = hireDate,
+                TerminationDate = terminationDate,
+                IsActive = !terminationDate.HasValue
+            };
+            await context.Employees.AddAsync(employee);
+            await context.SaveChangesAsync();
+
+            employees.Add(employee);
+            usedIdentityNumbers.Add(identityNumber);
+            projectCounts[project.Id]++;
+            if (subcontractorId.HasValue)
+            {
+                assignedSubcontractorCount++;
+            }
+            newEmployeeIndex++;
+        }
+
+        foreach (var project in projects.Where(project => !project.ProjectManagerId.HasValue))
+        {
+            var manager = employees.FirstOrDefault(employee => employee.ProjectId == project.Id && employee.IsActive);
+            if (manager != null)
+            {
+                project.ProjectManagerId = manager.Id;
+            }
+        }
+        await context.SaveChangesAsync();
+
+        var activeEmployees = employees
+            .Where(employee => employee.IsActive && !employee.TerminationDate.HasValue && employee.ProjectId.HasValue)
+            .ToList();
+        var existingAttendance = (await context.Attendances
+            .Select(attendance => new { attendance.EmployeeId, attendance.Date })
+            .ToListAsync())
+            .Select(item => (item.EmployeeId, item.Date.Date))
+            .ToHashSet();
+        var random = new Random(42);
+        DateTime attendanceStart = new(today.Year, today.Month, 1);
+        attendanceStart = attendanceStart.AddMonths(-2);
+        var attendanceBatch = new List<Attendance>(500);
+
+        foreach (var project in projects)
+        {
+            var siteEmployees = activeEmployees.Where(employee => employee.ProjectId == project.Id).OrderBy(employee => employee.Id).ToList();
+            for (DateTime date = attendanceStart; date <= today; date = date.AddDays(1))
+            {
+                var eligibleEmployees = siteEmployees
+                    .Where(employee => employee.HireDate.Date <= date.Date && (!employee.TerminationDate.HasValue || employee.TerminationDate.Value.Date >= date.Date))
+                    .ToList();
+                var weekdayAbsentees = date.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday
+                    ? eligibleEmployees.OrderBy(_ => random.Next()).Take(Math.Min(eligibleEmployees.Count, Math.Max(2, (int)Math.Round(eligibleEmployees.Count * 0.15m)))).Select(employee => employee.Id).ToHashSet()
+                    : new HashSet<int>();
+
+                foreach (var employee in eligibleEmployees)
+                {
+                    var key = (employee.Id, date.Date);
+                    if (!existingAttendance.Add(key))
+                    {
+                        continue;
+                    }
+
+                    AttendanceStatus status;
+                    if (date.DayOfWeek == DayOfWeek.Sunday || (date.DayOfWeek == DayOfWeek.Saturday && random.Next(100) < 50))
+                    {
+                        status = AttendanceStatus.HaftaTatili;
+                    }
+                    else if (date.DayOfWeek == DayOfWeek.Saturday)
+                    {
+                        status = AttendanceStatus.Geldi;
+                    }
+                    else if (weekdayAbsentees.Contains(employee.Id))
+                    {
+                        AttendanceStatus[] absenceStatuses = [AttendanceStatus.Gelmedi, AttendanceStatus.Izinli, AttendanceStatus.Raporlu, AttendanceStatus.YarimGun];
+                        status = absenceStatuses[random.Next(absenceStatuses.Length)];
+                    }
+                    else
+                    {
+                        status = AttendanceStatus.Geldi;
+                    }
+
+                    decimal overtime = status == AttendanceStatus.Geldi && random.Next(100) < 10
+                        ? random.Next(1, 5)
+                        : 0m;
+                    attendanceBatch.Add(new Attendance
+                    {
+                        EmployeeId = employee.Id,
+                        ProjectId = project.Id,
+                        Date = date.Date,
+                        Status = status,
+                        OvertimeHours = overtime
+                    });
+
+                    if (attendanceBatch.Count == 500)
+                    {
+                        await context.Attendances.AddRangeAsync(attendanceBatch);
+                        await context.SaveChangesAsync();
+                        attendanceBatch.Clear();
+                    }
+                }
+            }
+        }
+        if (attendanceBatch.Count > 0)
+        {
+            await context.Attendances.AddRangeAsync(attendanceBatch);
+            await context.SaveChangesAsync();
+        }
+
+        var advances = await context.Advances.ToListAsync();
+        var employeesWithAdvances = advances.Select(advance => advance.EmployeeId).ToHashSet();
+        foreach (var employee in activeEmployees.Where(employee => !employeesWithAdvances.Contains(employee.Id)).OrderBy(employee => employee.Id))
+        {
+            if (advances.Count >= 20)
+            {
+                break;
+            }
+
+            int advanceIndex = advances.Count;
+            DateTime requestDate = today.AddDays(-1 - (advanceIndex * 3 % 55));
+            await context.Advances.AddAsync(new Advance
+            {
+                EmployeeId = employee.Id,
+                Amount = 500m + (advanceIndex % 5) * 200m,
+                RequestDate = requestDate,
+                ApprovalDate = requestDate,
+                Status = advanceIndex % 2 == 0 ? AdvanceStatus.Odendi : AdvanceStatus.Onaylandi,
+                Description = "Sentetik demo personel avansı"
+            });
+            await context.SaveChangesAsync();
+            advances.Add(new Advance { EmployeeId = employee.Id });
         }
     }
 

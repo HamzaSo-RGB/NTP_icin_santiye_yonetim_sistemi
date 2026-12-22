@@ -12,6 +12,7 @@ using SantiyeYS.Data.Seed;
 using SantiyeYS.UI.Controls;
 using SantiyeYS.UI.Forms;
 using SantiyeYS.UI.Helpers;
+using SantiyeYS.UI.Services;
 
 namespace SantiyeYS.UI;
 
@@ -63,6 +64,8 @@ internal class Program
         services.AddScoped<IAiReadOnlyDataProvider, AiReadOnlyDataProvider>();
         services.AddScoped<IAiChatLogStore, AiChatLogStore>();
         services.AddScoped<Func<int?>>(provider => () => provider.GetRequiredService<ISessionContext>().CurrentUser?.Id);
+        services.AddScoped<IReportExporter, PdfReportExporter>();
+        services.AddScoped<IReportExporter, ExcelReportExporter>();
         services.AddAiServices(aiConfiguration);
 
         // UI Formları ve Modül Kontrolleri
@@ -72,6 +75,7 @@ internal class Program
         services.AddTransient<TaskModuleControl>();
         services.AddTransient<DailyReportModuleControl>();
         services.AddTransient<AiAssistantModuleControl>();
+        services.AddTransient<DashboardModuleControl>();
         services.AddTransient<EmployeeListControl>();
         services.AddTransient<AttendanceModuleControl>();
         services.AddTransient<AdvanceControl>();

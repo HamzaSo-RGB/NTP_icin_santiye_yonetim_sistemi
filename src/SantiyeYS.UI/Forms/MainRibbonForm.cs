@@ -63,7 +63,11 @@ public partial class MainRibbonForm : RibbonForm
     {
         Load += MainRibbonForm_Load;
 
-        barBtnRefresh.ItemClick += async (_, _) => await LoadDashboardAndProjectsAsync();
+        barBtnRefresh.ItemClick += async (_, _) =>
+        {
+            await LoadDashboardAndProjectsAsync();
+            await OpenDashboardModule().RefreshDataAsync();
+        };
 
         // Proje / Şantiye modülü ve CRUD düğmeleri
         barBtnProjectList.ItemClick += (_, _) => OpenProjectModule();
@@ -207,6 +211,11 @@ public partial class MainRibbonForm : RibbonForm
             _authorizationService.HasModuleAccess(_sessionContext.CurrentRole.Value, AppModule.Projects))
         {
             OpenProjectModule();
+        }
+        if (_sessionContext.CurrentRole.HasValue &&
+            _authorizationService.HasModuleAccess(_sessionContext.CurrentRole.Value, AppModule.Home))
+        {
+            OpenDashboardModule();
         }
     }
 
@@ -401,6 +410,24 @@ public partial class MainRibbonForm : RibbonForm
         barBtnNewEmployee.Enabled = canManage;
         barBtnEditEmployee.Enabled = canManage && hasSelection;
         barBtnDeleteEmployee.Enabled = canManage && hasSelection;
+    }
+
+    private DashboardModuleControl OpenDashboardModule()
+    {
+        const string key = "Module_Dashboard";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (DashboardModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<DashboardModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
     }
 
     private DailyReportModuleControl OpenDailyReportModule()

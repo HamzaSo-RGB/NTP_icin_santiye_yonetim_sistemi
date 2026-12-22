@@ -1520,8 +1520,11 @@ public static class DataSeeder
                 var eligibleEmployees = siteEmployees
                     .Where(employee => employee.HireDate.Date <= date.Date && (!employee.TerminationDate.HasValue || employee.TerminationDate.Value.Date >= date.Date))
                     .ToList();
+                var missingAttendance = eligibleEmployees
+                    .Where(employee => !existingAttendance.Contains((employee.Id, date.Date)))
+                    .ToList();
                 var weekdayAbsentees = date.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday
-                    ? eligibleEmployees.OrderBy(_ => random.Next()).Take(Math.Min(eligibleEmployees.Count, Math.Max(2, (int)Math.Round(eligibleEmployees.Count * 0.15m)))).Select(employee => employee.Id).ToHashSet()
+                    ? missingAttendance.OrderBy(_ => random.Next()).Take(Math.Min(missingAttendance.Count, Math.Max(2, (int)Math.Round(missingAttendance.Count * 0.15m)))).Select(employee => employee.Id).ToHashSet()
                     : new HashSet<int>();
 
                 foreach (var employee in eligibleEmployees)

@@ -3,6 +3,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
+using SantiyeYS.AI;
 using SantiyeYS.Business.DTOs;
 using SantiyeYS.Business.Services;
 using SantiyeYS.UI.Forms;
@@ -15,15 +16,17 @@ namespace SantiyeYS.UI.Controls;
 public sealed class DailyReportModuleControl : BaseModuleControl
 {
     private readonly IDailyReportService _reportService;
+    private readonly IAiService _aiService;
     private readonly ISessionContext _sessionContext;
     private readonly IAuthorizationService _authorizationService;
     private readonly GridControl _grid = new() { Dock = DockStyle.Fill };
     private readonly GridView _view;
     private readonly PictureEdit _preview = new() { Dock = DockStyle.Fill, Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Zoom } };
 
-    public DailyReportModuleControl(IDailyReportService reportService, ISessionContext sessionContext, IAuthorizationService authorizationService)
+    public DailyReportModuleControl(IDailyReportService reportService, IAiService aiService, ISessionContext sessionContext, IAuthorizationService authorizationService)
     {
         _reportService = reportService ?? throw new ArgumentNullException(nameof(reportService));
+        _aiService = aiService ?? throw new ArgumentNullException(nameof(aiService));
         _sessionContext = sessionContext ?? throw new ArgumentNullException(nameof(sessionContext));
         _authorizationService = authorizationService ?? throw new ArgumentNullException(nameof(authorizationService));
         ModuleTitle = "Günlük Şantiye Raporları";
@@ -46,7 +49,7 @@ public sealed class DailyReportModuleControl : BaseModuleControl
         actions.Controls.AddRange([add, edit, delete, export]);
         Controls.Add(split);
         Controls.Add(actions);
-        split.BringToFront();
+        actions.BringToFront();
         _sessionContext.ActiveProjectChanged += OnActiveProjectChanged;
         Disposed += (_, _) => _sessionContext.ActiveProjectChanged -= OnActiveProjectChanged;
         Load += async (_, _) => await SafeRefreshAsync();
@@ -102,7 +105,7 @@ public sealed class DailyReportModuleControl : BaseModuleControl
     {
         if (!CanWrite) { ShowWarning("Günlük rapor oluşturma yetkiniz bulunmamaktadır."); return; }
         if (_sessionContext.ActiveProjectId is not int projectId) { ShowWarning("Önce aktif bir şantiye seçiniz."); return; }
-        using var form = new DailyReportEditForm(_reportService, projectId);
+        using var form = new DailyReportEditForm(_reportService, _aiService, projectId);
         if (form.ShowDialog(FindForm()) == DialogResult.OK) await SafeRefreshAsync();
     }
 
@@ -110,7 +113,7 @@ public sealed class DailyReportModuleControl : BaseModuleControl
     {
         if (!CanWrite) { ShowWarning("Günlük rapor düzenleme yetkiniz bulunmamaktadır."); return; }
         if (SelectedReport is not { } report) { ShowWarning("Düzenlemek için bir günlük rapor seçiniz."); return; }
-        using var form = new DailyReportEditForm(_reportService, report.ProjectId, report);
+        using var form = new DailyReportEditForm(_reportService, _aiService, report.ProjectId, report);
         if (form.ShowDialog(FindForm()) == DialogResult.OK) await SafeRefreshAsync();
     }
 

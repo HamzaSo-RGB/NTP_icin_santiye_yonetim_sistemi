@@ -1,5 +1,6 @@
 using System.IO;
 using DevExpress.XtraEditors;
+using SantiyeYS.AI;
 using SantiyeYS.Business.DTOs;
 using SantiyeYS.Business.Services;
 using SantiyeYS.UI.Helpers;
@@ -12,6 +13,7 @@ namespace SantiyeYS.UI.Forms;
 public sealed class DailyReportEditForm : XtraForm
 {
     private readonly IDailyReportService _dailyReportService;
+    private readonly IAiService _aiService;
     private readonly int _projectId;
     private readonly DailyReportDto? _report;
     private readonly DateEdit _date = new() { EditValue = DateTime.Today };
@@ -24,10 +26,12 @@ public sealed class DailyReportEditForm : XtraForm
     private readonly ListBoxControl _photoList = new() { Height = 80 };
     private readonly PictureEdit _preview = new() { Height = 150, Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Zoom } };
     private readonly List<string> _photoPaths = [];
+    private readonly List<string> _previewPaths = [];
 
-    public DailyReportEditForm(IDailyReportService dailyReportService, int projectId, DailyReportDto? report = null)
+    public DailyReportEditForm(IDailyReportService dailyReportService, IAiService aiService, int projectId, DailyReportDto? report = null)
     {
         _dailyReportService = dailyReportService ?? throw new ArgumentNullException(nameof(dailyReportService));
+        _aiService = aiService ?? throw new ArgumentNullException(nameof(aiService));
         _projectId = projectId;
         _report = report;
         Text = report == null ? "Günlük Rapor Ekle" : "Günlük Raporu Düzenle";
@@ -47,7 +51,13 @@ public sealed class DailyReportEditForm : XtraForm
         AddRow(layout, 1, "Hava Durumu", _weather);
         AddRow(layout, 2, "Sıcaklık (°C)", _temperature);
         AddRow(layout, 3, "İşçi Sayısı", _workers);
-        AddRow(layout, 4, "Yapılan İş", _work);
+        var workPanel = new PanelControl { Height = 126 };
+        var draftButton = new SimpleButton { Text = "AI ile taslak oluştur", Dock = DockStyle.Top, Height = 32 };
+        draftButton.Click += async (_, _) => await GenerateDraftAsync();
+        _work.Dock = DockStyle.Fill;
+        workPanel.Controls.Add(_work);
+        workPanel.Controls.Add(draftButton);
+        AddRow(layout, 4, "Yapılan İş", workPanel);
         AddRow(layout, 5, "Sorunlar", _issues);
         AddRow(layout, 6, "İSG Notları", _safety);
 
@@ -92,7 +102,10 @@ public sealed class DailyReportEditForm : XtraForm
         _issues.Text = _report.IssuesAndBlockers;
         _safety.Text = _report.SafetyNotes;
         foreach (var photo in _report.Photos)
+        {
+            _previewPaths.Add(Path.Combine(AppContext.BaseDirectory, photo.FilePath));
             _photoList.Items.Add($"Mevcut: {photo.Caption ?? Path.GetFileName(photo.FilePath)}");
+        }
     }
 
     private void SelectPhotos()
@@ -103,6 +116,7 @@ public sealed class DailyReportEditForm : XtraForm
         {
             if (_photoPaths.Contains(path, StringComparer.OrdinalIgnoreCase)) continue;
             _photoPaths.Add(path);
+            _previewPaths.Add(path);
             _photoList.Items.Add(Path.GetFileName(path));
         }
         if (_photoList.ItemCount > 0) _photoList.SelectedIndex = _photoList.ItemCount - 1;
@@ -111,13 +125,37 @@ public sealed class DailyReportEditForm : XtraForm
     private void PreviewSelectedPhoto()
     {
         int index = _photoList.SelectedIndex;
-        if (index < 0 || index >= _photoPaths.Count)
+        if (index < 0 || index >= _previewPaths.Count)
         {
             _preview.Image = null;
             return;
         }
-        using var image = Image.FromFile(_photoPaths[index]);
-        _preview.Image = new Bitmap(image);
+        try
+        {
+            using var image = Image.FromFile(_previewPaths[index]);
+            _preview.Image = new Bitmap(image);
+        }
+        catch (Exception ex)
+        {
+            ExceptionHandler.Handle(ex, "Fotoğraf önizlemesi yüklenirken hata oluştu.");
+        }
+    }
+
+    private async Task GenerateDraftAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_work.Text))
+        {
+            XtraMessageBox.Show("Taslak oluşturmak için kısa saha notlarını Yapılan İş alanına yazınız.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        try
+        {
+            _work.Text = await _aiService.CreateDailyReportDraftAsync(_work.Text);
+        }
+        catch (Exception ex)
+        {
+            ExceptionHandler.Handle(ex, "AI günlük rapor taslağı oluşturulurken hata oluştu.");
+        }
     }
 
     private async Task SaveAsync()

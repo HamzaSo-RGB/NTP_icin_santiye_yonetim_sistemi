@@ -187,7 +187,7 @@ public partial class MainRibbonForm : RibbonForm
         barBtnTrainings.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "İSG Eğitimleri", "Saha çalışanları eğitim ve sertifika takibi.");
         barBtnPpe.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "KKD Zimmet Takibi", "Kişisel koruyucu donanım zimmetleri.");
         barBtnInspections.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SafetyAndQuality, "Kalite Denetimi & Punch List", "Saha kalite kontrol tutanakları ve eksik listesi.");
-        barBtnAiAssistant.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.AiAssistant, "Yapay Zeka Şantiye Asistanı", "Günlük rapor özetleme, stok tahmini ve risk analizi.");
+        barBtnAiAssistant.ItemClick += (_, _) => OpenAiAssistantModule();
         barBtnUsers.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.SystemSettings, "Kullanıcı Yönetimi", "Sistem kullanıcıları ve rol tanımlamaları.");
 
         // Aktif şantiye seçimi
@@ -414,6 +414,24 @@ public partial class MainRibbonForm : RibbonForm
         }
 
         var control = _serviceProvider.GetRequiredService<DailyReportModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
+    }
+
+    private AiAssistantModuleControl OpenAiAssistantModule()
+    {
+        const string key = "Module_AiAssistant";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (AiAssistantModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<AiAssistantModuleControl>();
         var document = tabbedView.AddDocument(control);
         document.Caption = control.ModuleTitle;
         document.Tag = key;

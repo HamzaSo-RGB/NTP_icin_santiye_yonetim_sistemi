@@ -1069,6 +1069,94 @@ public static class DataSeeder
                 }
             }
         }
+
+        await SeedProjectsAndTasksAsync(context);
+    }
+
+    private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var projectDefinitions = new (string Code, string Name, string Address, string City, int StartOffset, int EndOffset, decimal Budget, ProjectStatus Status, string Description)[]
+        {
+            ("SNT-ANK-03", "Ankara Yenişehir Eğitim Kampüsü", "Üniversiteler Mah. 1600. Cad. No:18 Çankaya", "Ankara", -210, 180, 95_000_000m, ProjectStatus.DevamEdiyor, "Eğitim ve laboratuvar binaları yapım işi."),
+            ("SNT-BRS-04", "Bursa Nilüfer Sağlık Kompleksi", "Odunluk Mah. Akademi Cad. No:24 Nilüfer", "Bursa", -150, 300, 175_000_000m, ProjectStatus.Planlama, "Poliklinik ve sağlık hizmetleri kompleksi."),
+            ("SNT-ANT-05", "Antalya Lara Turizm Tesisi", "Güzeloba Mah. Turizm Yolu No:7 Muratpaşa", "Antalya", -300, 30, 125_000_000m, ProjectStatus.DevamEdiyor, "Tamamlanmaya yakın konaklama tesisi; teslim işleri sürüyor.")
+        };
+
+        foreach (var item in projectDefinitions)
+        {
+            bool exists = await context.Projects.AnyAsync(project => project.ProjectCode == item.Code || project.Name == item.Name);
+            if (exists)
+            {
+                continue;
+            }
+
+            await context.Projects.AddAsync(new Project
+            {
+                ProjectCode = item.Code,
+                Name = item.Name,
+                Address = item.Address,
+                City = item.City,
+                StartDate = today.AddDays(item.StartOffset),
+                EndDate = today.AddDays(item.EndOffset),
+                Budget = item.Budget,
+                Status = item.Status,
+                Description = item.Description
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var projects = await context.Projects
+            .Where(project => project.ProjectCode == "SNT-ANK-03" || project.ProjectCode == "SNT-BRS-04" || project.ProjectCode == "SNT-ANT-05")
+            .ToListAsync();
+
+        foreach (var project in projects)
+        {
+            string prefix = $"DEMO-{project.ProjectCode}";
+            DateTime day = today;
+
+            async Task<ProjectTask> EnsureTaskAsync(string suffix, string title, int startOffset, int endOffset, int progress, ProjectTaskStatus status, int? parentId = null, int? predecessorId = null)
+            {
+                string key = $"{prefix}-{suffix}";
+                var task = await context.ProjectTasks.FirstOrDefaultAsync(existing => existing.ProjectId == project.Id && existing.Title == key);
+                if (task != null)
+                {
+                    return task;
+                }
+
+                task = new ProjectTask
+                {
+                    ProjectId = project.Id,
+                    Title = key,
+                    Description = title,
+                    StartDate = day.AddDays(startOffset),
+                    EndDate = day.AddDays(endOffset),
+                    ProgressPercentage = progress,
+                    Status = status,
+                    ParentId = parentId,
+                    PredecessorId = predecessorId
+                };
+                await context.ProjectTasks.AddAsync(task);
+                await context.SaveChangesAsync();
+                return task;
+            }
+
+            var phase1 = await EnsureTaskAsync("1", "Hazırlık ve temel imalatları", -120, 15, 55, ProjectTaskStatus.DevamEdiyor);
+            var phase2 = await EnsureTaskAsync("2", "Taşıyıcı sistem imalatları", -10, 60, 25, ProjectTaskStatus.DevamEdiyor);
+            var phase3 = await EnsureTaskAsync("3", "Tesisat ve ince işler", 20, 120, 0, ProjectTaskStatus.Baslamadi);
+
+            var group1 = await EnsureTaskAsync("1.1", "Hafriyat ve zemin hazırlığı", -120, -61, 100, ProjectTaskStatus.Tamamlandi, phase1.Id);
+            var group2 = await EnsureTaskAsync("1.2", "Temel ve bodrum işleri", -60, 15, 70, ProjectTaskStatus.DevamEdiyor, phase1.Id);
+            var group3 = await EnsureTaskAsync("2.1", "Kolon, kiriş ve döşeme işleri", -10, 60, 25, ProjectTaskStatus.DevamEdiyor, phase2.Id);
+            var group4 = await EnsureTaskAsync("3.1", "Mekanik ve elektrik tesisatı", 20, 120, 0, ProjectTaskStatus.Baslamadi, phase3.Id);
+
+            var excavation = await EnsureTaskAsync("1.1.1", "Kazı ve iksa imalatı", -120, -91, 100, ProjectTaskStatus.Tamamlandi, group1.Id);
+            await EnsureTaskAsync("1.1.2", "Grobeton ve saha drenajı", -90, -61, 100, ProjectTaskStatus.Tamamlandi, group1.Id, excavation.Id);
+            var rebar = await EnsureTaskAsync("1.2.1", "Temel donatı montajı", -60, -30, 100, ProjectTaskStatus.Tamamlandi, group2.Id);
+            await EnsureTaskAsync("1.2.2", "Temel beton dökümü", -29, -1, 65, ProjectTaskStatus.DevamEdiyor, group2.Id, rebar.Id);
+            await EnsureTaskAsync("2.1.1", "Kat kalıp ve beton imalatı", -10, 20, 25, ProjectTaskStatus.DevamEdiyor, group3.Id);
+            await EnsureTaskAsync("3.1.1", "Tesisat testleri ve devreye alma", 20, 60, 0, ProjectTaskStatus.Baslamadi, group4.Id);
+        }
     }
 
     private static string BuildSyntheticVkn(int index)

@@ -1075,6 +1075,7 @@ public static class DataSeeder
         await SeedProgressPaymentsAsync(context);
         await SeedEmployeesAttendanceAndAdvancesAsync(context);
         await SeedWarehousesSuppliersAndMaterialsAsync(context);
+        await SeedStockMovementsAsync(context);
     }
 
     private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
@@ -1772,6 +1773,130 @@ public static class DataSeeder
             }
         }
         await context.SaveChangesAsync();
+    }
+
+    private static async Task SeedStockMovementsAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+        var warehouses = await context.Warehouses.ToDictionaryAsync(warehouse => warehouse.Code);
+        var materials = await context.Materials.ToDictionaryAsync(material => material.Code);
+        var plan = new List<StockMovement>(240);
+
+        void AddMovement(StockMovementType type, int? projectId, Warehouse warehouse, Material material, decimal quantity, int dayOffset, string documentNumber, Warehouse? destination = null)
+        {
+            plan.Add(new StockMovement
+            {
+                MovementType = type,
+                ProjectId = projectId,
+                WarehouseId = warehouse.Id,
+                DestinationWarehouseId = destination?.Id,
+                MaterialId = material.Id,
+                Quantity = quantity,
+                UnitPrice = material.UnitPrice,
+                TotalAmount = quantity * material.UnitPrice,
+                MovementDate = today.AddDays(dayOffset),
+                DocumentNumber = documentNumber,
+                Description = "Sentetik demo stok hareketi"
+            });
+        }
+
+        var centralWarehouse = warehouses["DEP-MERKEZ-01"];
+        var siteWarehouseCodes = new[] { "DEP-IST-01", "DEP-IZM-02", "DEP-ANK-03", "DEP-BRS-04", "DEP-ANT-05" };
+        var centralMaterials = Enumerable.Range(0, 5)
+            .Select(index => materials[$"MLZ-SEED-{(index + 1) * 5:000}"])
+            .ToList();
+
+        for (int i = 0; i < centralMaterials.Count; i++)
+        {
+            var material = centralMaterials[i];
+            AddMovement(StockMovementType.Giris, null, centralWarehouse, material, 10_000m, -120, $"SEED-STK-C-IN-{i + 1:00}");
+            for (int movementIndex = 0; movementIndex < 7; movementIndex++)
+            {
+                AddMovement(
+                    StockMovementType.Cikis,
+                    projects[i].Id,
+                    centralWarehouse,
+                    material,
+                    100m,
+                    -80 + movementIndex * 3 + i,
+                    $"SEED-STK-C-OUT-{i + 1:00}-{movementIndex + 1:00}");
+            }
+        }
+
+        for (int projectIndex = 0; projectIndex < 5; projectIndex++)
+        {
+            var project = projects.FirstOrDefault(item => item.ProjectCode == new[] { "SNT-IST-01", "SNT-IZM-02", "SNT-ANK-03", "SNT-BRS-04", "SNT-ANT-05" }[projectIndex]);
+            if (project == null)
+            {
+                throw new InvalidOperationException("Demo stok hareketleri için beklenen beş şantiye bulunamadı.");
+            }
+            var warehouse = warehouses[siteWarehouseCodes[projectIndex]];
+            var siteMaterials = Enumerable.Range(projectIndex * 5 + 6, 5)
+                .Select(index => materials[$"MLZ-SEED-{index:000}"])
+                .ToList();
+
+            for (int materialIndex = 0; materialIndex < 4; materialIndex++)
+            {
+                var material = siteMaterials[materialIndex];
+                AddMovement(StockMovementType.Giris, project.Id, warehouse, material, material.MinimumStockLevel * 2m, -120, $"SEED-STK-{project.ProjectCode}-IN-{materialIndex + 1:00}");
+                for (int movementIndex = 0; movementIndex < 7; movementIndex++)
+                {
+                    decimal quantity = material.MinimumStockLevel * (movementIndex == 6 ? 0.60m : 0.15m);
+                    AddMovement(
+                        StockMovementType.Cikis,
+                        project.Id,
+                        warehouse,
+                        material,
+                        quantity,
+                        -100 + movementIndex * 3 + materialIndex,
+                        $"SEED-STK-{project.ProjectCode}-OUT-{materialIndex + 1:00}-{movementIndex + 1:00}");
+                }
+            }
+
+            var replenishedMaterial = siteMaterials[4];
+            AddMovement(StockMovementType.Giris, project.Id, warehouse, replenishedMaterial, replenishedMaterial.MinimumStockLevel * 3m, -120, $"SEED-STK-{project.ProjectCode}-IN-05");
+            for (int movementIndex = 0; movementIndex < 5; movementIndex++)
+            {
+                AddMovement(
+                    StockMovementType.Cikis,
+                    project.Id,
+                    warehouse,
+                    replenishedMaterial,
+                    replenishedMaterial.MinimumStockLevel * 0.20m,
+                    -90 + movementIndex * 3,
+                    $"SEED-STK-{project.ProjectCode}-OUT-05-{movementIndex + 1:00}");
+            }
+
+            for (int transferIndex = 0; transferIndex < 2; transferIndex++)
+            {
+                AddMovement(
+                    StockMovementType.Transfer,
+                    project.Id,
+                    centralWarehouse,
+                    replenishedMaterial,
+                    10m,
+                    -110 + transferIndex,
+                    $"SEED-STK-XFER-{project.ProjectCode}-{transferIndex + 1:00}",
+                    warehouse);
+            }
+        }
+
+        var existingDocuments = await context.StockMovements
+            .Where(movement => movement.DocumentNumber != null)
+            .Select(movement => movement.DocumentNumber!)
+            .ToHashSetAsync();
+        var missingMovements = plan
+            .Where(movement => !existingDocuments.Contains(movement.DocumentNumber!))
+            .OrderBy(movement => movement.MovementDate)
+            .ThenBy(movement => movement.DocumentNumber)
+            .ToList();
+
+        for (int index = 0; index < missingMovements.Count; index += 100)
+        {
+            await context.StockMovements.AddRangeAsync(missingMovements.Skip(index).Take(100));
+            await context.SaveChangesAsync();
+        }
     }
 
     private static string BuildSyntheticVkn(int index)

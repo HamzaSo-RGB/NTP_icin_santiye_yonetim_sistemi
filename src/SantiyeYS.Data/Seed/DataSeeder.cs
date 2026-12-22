@@ -1074,6 +1074,7 @@ public static class DataSeeder
         await SeedSubcontractorsAndContractsAsync(context);
         await SeedProgressPaymentsAsync(context);
         await SeedEmployeesAttendanceAndAdvancesAsync(context);
+        await SeedWarehousesSuppliersAndMaterialsAsync(context);
     }
 
     private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
@@ -1597,6 +1598,180 @@ public static class DataSeeder
             await context.SaveChangesAsync();
             advances.Add(new Advance { EmployeeId = employee.Id });
         }
+    }
+
+    private static async Task SeedWarehousesSuppliersAndMaterialsAsync(AppDbContext context)
+    {
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+        var employees = await context.Employees.ToListAsync();
+        var warehouseDefinitions = new (string Code, string Name, string Location, string ProjectCode)[]
+        {
+            ("DEP-ANK-03", "Ankara Eğitim Kampüsü Şantiye Deposu", "Lojistik alanı A", "SNT-ANK-03"),
+            ("DEP-BRS-04", "Bursa Sağlık Kompleksi Şantiye Deposu", "Ana giriş yanı", "SNT-BRS-04"),
+            ("DEP-ANT-05", "Antalya Lara Şantiye Deposu", "Servis yolu depo sahası", "SNT-ANT-05")
+        };
+
+        foreach (var item in warehouseDefinitions)
+        {
+            if (await context.Warehouses.AnyAsync(warehouse => warehouse.Code == item.Code))
+            {
+                continue;
+            }
+            var project = projects.FirstOrDefault(project => project.ProjectCode == item.ProjectCode);
+            if (project == null)
+            {
+                throw new InvalidOperationException($"'{item.Code}' deposu için şantiye bulunamadı.");
+            }
+            var manager = employees.FirstOrDefault(employee => employee.ProjectId == project.Id && employee.IsActive);
+            await context.Warehouses.AddAsync(new Warehouse
+            {
+                Code = item.Code,
+                Name = item.Name,
+                ProjectId = project.Id,
+                Location = item.Location,
+                ManagerEmployeeId = manager?.Id
+            });
+            await context.SaveChangesAsync();
+        }
+
+        if (!await context.Warehouses.AnyAsync(warehouse => warehouse.Code == "DEP-MERKEZ-01"))
+        {
+            await context.Warehouses.AddAsync(new Warehouse
+            {
+                Code = "DEP-MERKEZ-01",
+                Name = "Merkez Lojistik Deposu",
+                Location = "Merkez sevkiyat sahası"
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var supplierDefinitions = new (string Name, string Contact, string Category, string City)[]
+        {
+            ("Anka Beton ve Çimento Tedarik Ltd. Şti.", "Eylül Arslan", "Çimento ve beton", "Ankara"),
+            ("Mavi Marmara Demir Ürünleri A.Ş.", "Doruk Yıldız", "Demir", "Kocaeli"),
+            ("Kent Elektrik Malzemeleri Ltd. Şti.", "Işıl Koç", "Elektrik malzemesi", "Bursa"),
+            ("Güney Tesisat Sistemleri Ltd. Şti.", "Ege Şahin", "Tesisat", "Antalya"),
+            ("Renk Yapı Boya Sanayi Ltd. Şti.", "Alara Demir", "Boya", "İzmir"),
+            ("Güven İş Güvenliği Ürünleri Ltd. Şti.", "Mina Aydın", "İş güvenliği", "Ankara")
+        };
+        int supplierTaxIndex = 11;
+        foreach (var item in supplierDefinitions)
+        {
+            if (await context.Suppliers.AnyAsync(supplier => supplier.CompanyName == item.Name))
+            {
+                continue;
+            }
+            string taxNumber;
+            do
+            {
+                taxNumber = BuildSyntheticVkn(supplierTaxIndex++);
+            }
+            while (await context.Suppliers.AnyAsync(supplier => supplier.TaxNumber == taxNumber) ||
+                   await context.Subcontractors.AnyAsync(subcontractor => subcontractor.TaxNumber == taxNumber));
+
+            int supplierIndex = supplierTaxIndex - 11;
+            await context.Suppliers.AddAsync(new Supplier
+            {
+                CompanyName = item.Name,
+                ContactPerson = item.Contact,
+                PhoneNumber = $"0555100{supplierIndex:0000}",
+                Email = $"satis{supplierIndex}@ornek-tedarik.local",
+                TaxNumber = taxNumber,
+                TaxOffice = $"{item.City} Merkez",
+                Address = item.City
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var materialDefinitions = new (string Name, MaterialCategory Category, MaterialUnit Unit, decimal Minimum, decimal Price)[]
+        {
+            ("C25/30 Pompalı Hazır Beton", MaterialCategory.KabaYapi, MaterialUnit.Metrekup, 45m, 2350m),
+            ("C40/50 Yüksek Dayanımlı Beton", MaterialCategory.KabaYapi, MaterialUnit.Metrekup, 30m, 2850m),
+            ("Yatay Delikli Tuğla 8.5 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 1800m, 6.8m),
+            ("Yatay Delikli Tuğla 19 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 1400m, 12.5m),
+            ("Gazbeton Blok 10 cm", MaterialCategory.KabaYapi, MaterialUnit.Metrekup, 18m, 1720m),
+            ("Bims Blok 15 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 1200m, 11m),
+            ("Beyaz Portland Çimento 42.5", MaterialCategory.KabaYapi, MaterialUnit.Torba, 75m, 255m),
+            ("Kaba Duvar Örgü Harcı 25 kg", MaterialCategory.KabaYapi, MaterialUnit.Torba, 90m, 165m),
+            ("Hızlı Priz Alan Tamir Harcı 25 kg", MaterialCategory.KabaYapi, MaterialUnit.Torba, 45m, 230m),
+            ("Beton Bordür Taşı 70 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 160m, 115m),
+            ("Nervürlü Donatı Demiri Q6", MaterialCategory.DemirCelik, MaterialUnit.Ton, 8m, 25500m),
+            ("Nervürlü Donatı Demiri Q18", MaterialCategory.DemirCelik, MaterialUnit.Ton, 18m, 23800m),
+            ("Nervürlü Donatı Demiri Q22", MaterialCategory.DemirCelik, MaterialUnit.Ton, 12m, 23900m),
+            ("Nervürlü Donatı Demiri Q25", MaterialCategory.DemirCelik, MaterialUnit.Ton, 10m, 24100m),
+            ("Tavlı Bağ Teli 1.2 mm", MaterialCategory.DemirCelik, MaterialUnit.Kilogram, 250m, 42m),
+            ("Çelik Hasır Q257", MaterialCategory.DemirCelik, MaterialUnit.Adet, 80m, 1120m),
+            ("Sıcak Haddelenmiş Lama 40x5 mm", MaterialCategory.DemirCelik, MaterialUnit.Metre, 140m, 165m),
+            ("Köşebent Profil 50x50x5 mm", MaterialCategory.DemirCelik, MaterialUnit.Metre, 110m, 230m),
+            ("NYY Enerji Kablosu 4x10 mm2", MaterialCategory.Elektrik, MaterialUnit.Metre, 250m, 185m),
+            ("Halojensiz Kablo 3x1.5 mm2", MaterialCategory.Elektrik, MaterialUnit.Metre, 600m, 24m),
+            ("PVC Elektrik Borusu 25 mm", MaterialCategory.Elektrik, MaterialUnit.Metre, 350m, 18m),
+            ("Galvaniz Kablo Kanalı 100 mm", MaterialCategory.Elektrik, MaterialUnit.Metre, 120m, 245m),
+            ("Sıva Altı Priz Mekanizması", MaterialCategory.Elektrik, MaterialUnit.Adet, 180m, 88m),
+            ("Vavien Anahtar Mekanizması", MaterialCategory.Elektrik, MaterialUnit.Adet, 90m, 105m),
+            ("Topraklama İletkeni 16 mm2", MaterialCategory.Elektrik, MaterialUnit.Metre, 180m, 68m),
+            ("Acil Durum LED Armatür 3 Saat", MaterialCategory.Elektrik, MaterialUnit.Adet, 24m, 1350m),
+            ("PPRC Kompozit Boru PN20 20 mm", MaterialCategory.MekanikTesisat, MaterialUnit.Metre, 180m, 32m),
+            ("PEX Kılıflı Temiz Su Borusu 16 mm", MaterialCategory.MekanikTesisat, MaterialUnit.Metre, 220m, 28m),
+            ("PVC Atık Su Borusu Q50", MaterialCategory.MekanikTesisat, MaterialUnit.Metre, 140m, 58m),
+            ("Pirinç Küresel Vana 1 inç", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 35m, 420m),
+            ("Panel Radyatör 600x1000 mm", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 18m, 2650m),
+            ("Dalgıç Pis Su Pompası 2.2 kW", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 3m, 18500m),
+            ("Yangın Sprinkler Başlığı 68C", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 75m, 185m),
+            ("Kelepçeli Boru Askı Takımı", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 120m, 58m),
+            ("Neme Dayanıklı Alçıpan Levha 12.5 mm", MaterialCategory.InceYapi, MaterialUnit.Metrekare, 160m, 145m),
+            ("Porselen Yer Seramiği 60x60 cm", MaterialCategory.InceYapi, MaterialUnit.Metrekare, 220m, 520m),
+            ("Esnek Seramik Yapıştırıcısı C2TES1", MaterialCategory.InceYapi, MaterialUnit.Torba, 110m, 245m),
+            ("Çimento Esaslı Derz Dolgusu 5 kg", MaterialCategory.InceYapi, MaterialUnit.Torba, 60m, 125m),
+            ("İç Cephe Astarı 15 L", MaterialCategory.InceYapi, MaterialUnit.Adet, 24m, 920m),
+            ("Silikonlu Dış Cephe Boyası 15 L", MaterialCategory.InceYapi, MaterialUnit.Adet, 28m, 1850m),
+            ("Hazır Saten Alçı 25 kg", MaterialCategory.InceYapi, MaterialUnit.Torba, 80m, 155m),
+            ("Makine Sıva Alçısı 35 kg", MaterialCategory.InceYapi, MaterialUnit.Torba, 95m, 175m),
+            ("Alçıpan Derz Bandı 90 m", MaterialCategory.InceYapi, MaterialUnit.Adet, 45m, 85m),
+            ("Laminat Parke AC4 8 mm", MaterialCategory.InceYapi, MaterialUnit.Metrekare, 180m, 390m),
+            ("XPS Isı Yalıtım Levhası 5 cm", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 180m, 245m),
+            ("Bitümlü Su Yalıtım Membranı 4 mm", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 210m, 155m),
+            ("Taşyünü Cephe Levhası 10 cm", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 150m, 460m),
+            ("Kristalize Su Yalıtım Harcı 20 kg", MaterialCategory.Yalitim, MaterialUnit.Torba, 35m, 780m),
+            ("Buhar Kesici Polietilen Örtü", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 500m, 12m),
+            ("PVC Su Tutucu Bant 20 cm", MaterialCategory.Yalitim, MaterialUnit.Metre, 80m, 185m),
+            ("Baret EN 397 Sarı", MaterialCategory.Diger, MaterialUnit.Adet, 20m, 185m),
+            ("Reflektörlü İş Yeleği Turuncu", MaterialCategory.Diger, MaterialUnit.Adet, 25m, 145m),
+            ("Çelik Burunlu İş Ayakkabısı S3", MaterialCategory.Diger, MaterialUnit.Adet, 15m, 1250m),
+            ("Paraşüt Tipi Emniyet Kemeri", MaterialCategory.Diger, MaterialUnit.Adet, 8m, 1850m),
+            ("Koruyucu Gözlük Şeffaf", MaterialCategory.Diger, MaterialUnit.Adet, 30m, 95m),
+            ("Altı Köşe Somun M16 Galvaniz", MaterialCategory.Diger, MaterialUnit.Adet, 500m, 4.5m),
+            ("Çelik Dübel M10x80 mm", MaterialCategory.Diger, MaterialUnit.Adet, 250m, 12m),
+            ("Kesme Taşı 230 mm", MaterialCategory.Diger, MaterialUnit.Adet, 40m, 68m),
+            ("Silikon Mastik Beyaz 280 ml", MaterialCategory.Kimyasal, MaterialUnit.Adet, 45m, 125m),
+            ("Poliüretan Köpük 750 ml", MaterialCategory.Kimyasal, MaterialUnit.Adet, 35m, 185m)
+        };
+
+        for (int i = 0; i < materialDefinitions.Length; i++)
+        {
+            var item = materialDefinitions[i];
+            string code = $"MLZ-SEED-{i + 1:000}";
+            bool exists = await context.Materials.AnyAsync(material => material.Code == code || material.Name == item.Name);
+            if (exists)
+            {
+                continue;
+            }
+            await context.Materials.AddAsync(new Material
+            {
+                Code = code,
+                Name = item.Name,
+                Category = item.Category,
+                Unit = item.Unit,
+                MinimumStockLevel = item.Minimum,
+                UnitPrice = item.Price,
+                Description = "Sentetik örnek katalog kaydı"
+            });
+            if ((i + 1) % 20 == 0)
+            {
+                await context.SaveChangesAsync();
+            }
+        }
+        await context.SaveChangesAsync();
     }
 
     private static string BuildSyntheticVkn(int index)

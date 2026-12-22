@@ -1072,6 +1072,7 @@ public static class DataSeeder
 
         await SeedProjectsAndTasksAsync(context);
         await SeedSubcontractorsAndContractsAsync(context);
+        await SeedProgressPaymentsAsync(context);
     }
 
     private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
@@ -1297,6 +1298,96 @@ public static class DataSeeder
                 .Where(item => item.ContractId == contract.Id)
                 .SumAsync(item => item.TotalPrice);
             await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task SeedProgressPaymentsAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var contracts = await context.Contracts
+            .Include(contract => contract.Items)
+            .OrderBy(contract => contract.ContractNumber)
+            .ToListAsync();
+
+        foreach (var contract in contracts)
+        {
+            for (int paymentNumber = 1; paymentNumber <= 2; paymentNumber++)
+            {
+                var payment = await context.ProgressPayments.FirstOrDefaultAsync(item =>
+                    item.ContractId == contract.Id && item.PaymentNumber == paymentNumber);
+                if (payment == null)
+                {
+                    payment = new ProgressPayment
+                    {
+                        ProjectId = contract.ProjectId,
+                        SubcontractorId = contract.SubcontractorId,
+                        ContractId = contract.Id,
+                        PaymentNumber = paymentNumber,
+                        Period = today.AddMonths(paymentNumber - 3).ToString("MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")),
+                        Status = paymentNumber == 1 ? ProgressPaymentStatus.Odendi : ProgressPaymentStatus.Onaylandi,
+                        VatRate = 20m
+                    };
+                    await context.ProgressPayments.AddAsync(payment);
+                    await context.SaveChangesAsync();
+                }
+
+                var existingItemIds = await context.ProgressPaymentItems
+                    .Where(item => item.ProgressPaymentId == payment.Id && item.ContractItemId.HasValue)
+                    .Select(item => item.ContractItemId!.Value)
+                    .ToListAsync();
+                var priorCumulativeItems = await context.ProgressPaymentItems
+                    .Where(item => item.ProgressPaymentId != payment.Id &&
+                                   item.ContractItemId.HasValue &&
+                                   contract.Items.Select(contractItem => contractItem.Id).Contains(item.ContractItemId.Value) &&
+                                   item.ProgressPayment!.PaymentNumber < paymentNumber &&
+                                   (item.ProgressPayment.Status == ProgressPaymentStatus.Onaylandi || item.ProgressPayment.Status == ProgressPaymentStatus.Odendi))
+                    .ToListAsync();
+
+                foreach (var contractItem in contract.Items)
+                {
+                    if (existingItemIds.Contains(contractItem.Id))
+                    {
+                        continue;
+                    }
+
+                    decimal previousCumulative = priorCumulativeItems
+                        .Where(item => item.ContractItemId == contractItem.Id)
+                        .Select(item => item.CumulativeQuantity)
+                        .DefaultIfEmpty(0m)
+                        .Max();
+                    decimal desiredCumulative = Math.Round(contractItem.Quantity * (paymentNumber == 1 ? 0.30m : 0.55m), 2);
+                    decimal cumulative = Math.Max(previousCumulative, desiredCumulative);
+                    if (cumulative <= previousCumulative && previousCumulative < contractItem.Quantity)
+                    {
+                        cumulative = Math.Min(contractItem.Quantity, previousCumulative + Math.Max(0.01m, contractItem.Quantity * 0.05m));
+                    }
+
+                    decimal quantity = cumulative - previousCumulative;
+                    await context.ProgressPaymentItems.AddAsync(new ProgressPaymentItem
+                    {
+                        ProgressPaymentId = payment.Id,
+                        ContractItemId = contractItem.Id,
+                        PozNo = contractItem.PozNo,
+                        Description = contractItem.Description,
+                        PreviousCumulativeQuantity = previousCumulative,
+                        CumulativeQuantity = cumulative,
+                        Quantity = quantity,
+                        Unit = contractItem.Unit,
+                        UnitPrice = contractItem.UnitPrice,
+                        TotalPrice = Math.Round(quantity * contractItem.UnitPrice, 2)
+                    });
+                }
+
+                await context.SaveChangesAsync();
+                var paymentItems = await context.ProgressPaymentItems
+                    .Where(item => item.ProgressPaymentId == payment.Id)
+                    .ToListAsync();
+                payment.GrossAmount = paymentItems.Sum(item => item.TotalPrice);
+                payment.TotalDeductions = Math.Round(payment.GrossAmount * 0.05948m, 2);
+                payment.VatAmount = Math.Round(payment.GrossAmount * payment.VatRate / 100m, 2);
+                payment.NetAmount = payment.GrossAmount - payment.TotalDeductions + payment.VatAmount;
+                await context.SaveChangesAsync();
+            }
         }
     }
 

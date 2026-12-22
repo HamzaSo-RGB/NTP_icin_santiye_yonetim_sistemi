@@ -1071,6 +1071,7 @@ public static class DataSeeder
         }
 
         await SeedProjectsAndTasksAsync(context);
+        await SeedSubcontractorsAndContractsAsync(context);
     }
 
     private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
@@ -1156,6 +1157,146 @@ public static class DataSeeder
             await EnsureTaskAsync("1.2.2", "Temel beton dökümü", -29, -1, 65, ProjectTaskStatus.DevamEdiyor, group2.Id, rebar.Id);
             await EnsureTaskAsync("2.1.1", "Kat kalıp ve beton imalatı", -10, 20, 25, ProjectTaskStatus.DevamEdiyor, group3.Id);
             await EnsureTaskAsync("3.1.1", "Tesisat testleri ve devreye alma", 20, 60, 0, ProjectTaskStatus.Baslamadi, group4.Id);
+        }
+    }
+
+    private static async Task SeedSubcontractorsAndContractsAsync(AppDbContext context)
+    {
+        var subcontractorDefinitions = new (string Name, string Contact, string Trade, string City)[]
+        {
+            ("Pera Alçıpan Boya Uygulama Ltd. Şti.", "Egehan Koç", "Alçıpan ve boya", "Ankara"),
+            ("Doruk Çelik Montaj Sanayi Ltd. Şti.", "Sarp Yalçın", "Çelik imalat ve montaj", "Bursa"),
+            ("Bereket Hafriyat Taahhüt Ltd. Şti.", "Arda Erdem", "Hafriyat", "Antalya")
+        };
+
+        int taxIndex = 8;
+        int phoneIndex = 1;
+        foreach (var item in subcontractorDefinitions)
+        {
+            if (await context.Subcontractors.AnyAsync(subcontractor => subcontractor.CompanyName == item.Name))
+            {
+                continue;
+            }
+
+            string taxNumber;
+            do
+            {
+                taxNumber = BuildSyntheticVkn(taxIndex++);
+            }
+            while (await context.Subcontractors.AnyAsync(subcontractor => subcontractor.TaxNumber == taxNumber) ||
+                   await context.Suppliers.AnyAsync(supplier => supplier.TaxNumber == taxNumber));
+
+            await context.Subcontractors.AddAsync(new Subcontractor
+            {
+                CompanyName = item.Name,
+                ContactPerson = item.Contact,
+                PhoneNumber = $"055500000{phoneIndex++:00}",
+                Email = $"iletisim{taxIndex}@ornek-firma.local",
+                TaxOffice = $"{item.City} Merkez",
+                TaxNumber = taxNumber,
+                TradeCategory = item.Trade,
+                Address = item.City,
+                IsActive = true
+            });
+            await context.SaveChangesAsync();
+        }
+
+        DateTime today = DateTime.Today;
+        var contracts = new (string Number, string Title, string ProjectCode, string SubcontractorName, int StartOffset, int EndOffset)[]
+        {
+            ("SZL-DEMO-004", "Alçıpan Bölme ve Boya İşleri", "SNT-ANK-03", subcontractorDefinitions[0].Name, -90, 150),
+            ("SZL-DEMO-005", "Çelik Çatı ve Platform İmalatları", "SNT-BRS-04", subcontractorDefinitions[1].Name, -60, 180),
+            ("SZL-DEMO-006", "Saha Hafriyat ve Nakliye İşleri", "SNT-ANT-05", subcontractorDefinitions[2].Name, -120, 45),
+            ("SZL-DEMO-007", "Mekanik Tesisat Montajı", "SNT-ANK-03", "Marmara Mekanik & İklimlendirme Ltd. Şti.", -45, 210)
+        };
+
+        foreach (var definition in contracts)
+        {
+            var project = await context.Projects.FirstOrDefaultAsync(item => item.ProjectCode == definition.ProjectCode);
+            var subcontractor = await context.Subcontractors.FirstOrDefaultAsync(item => item.CompanyName == definition.SubcontractorName);
+            if (project == null || subcontractor == null)
+            {
+                throw new InvalidOperationException($"'{definition.Number}' sözleşmesi için şantiye veya taşeron bulunamadı.");
+            }
+
+            var contract = await context.Contracts.FirstOrDefaultAsync(item => item.ContractNumber == definition.Number);
+            if (contract == null)
+            {
+                contract = new Contract
+                {
+                    ProjectId = project.Id,
+                    SubcontractorId = subcontractor.Id,
+                    ContractNumber = definition.Number,
+                    Title = definition.Title,
+                    StartDate = today.AddDays(definition.StartOffset),
+                    EndDate = today.AddDays(definition.EndOffset),
+                    Status = ContractStatus.Yururlukte,
+                    RetentionRate = 5m
+                };
+                await context.Contracts.AddAsync(contract);
+                await context.SaveChangesAsync();
+            }
+
+            var itemDefinitions = definition.Number switch
+            {
+                "SZL-DEMO-004" => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("Metal karkas bölme duvar imalatı", "m2", 1800m, 420m),
+                    ("Yangına dayanıklı alçıpan kaplama", "m2", 2400m, 185m),
+                    ("Derz bandı ve saten alçı uygulaması", "m2", 3600m, 95m),
+                    ("Astar ve iç cephe boya uygulaması", "m2", 5200m, 78m),
+                    ("Asma tavan taşıyıcı sistemi", "m2", 1250m, 310m)
+                },
+                "SZL-DEMO-005" => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("Çelik çatı ana taşıyıcı imalatı", "Ton", 48m, 68500m),
+                    ("Çelik makas ve aşık montajı", "Ton", 32m, 72000m),
+                    ("Platform korkuluk ve merdivenleri", "Metre", 680m, 1850m),
+                    ("Cıvatalı birleşim ve saha kaynağı", "Adet", 950m, 420m)
+                },
+                "SZL-DEMO-006" => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("Genel saha kazısı ve yükleme", "m3", 8200m, 165m),
+                    ("Uygun zemin dolgu ve serme", "m3", 4600m, 210m),
+                    ("Kırmataş temel tabakası", "m3", 1900m, 490m),
+                    ("Hafriyat nakliyesi", "Sefer", 740m, 1250m),
+                    ("Saha tesviye ve sıkıştırma", "m2", 6800m, 42m)
+                },
+                _ => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("PPRC temiz su hattı montajı", "Metre", 3800m, 125m),
+                    ("PVC atık su kolonu montajı", "Metre", 1600m, 185m),
+                    ("Yangın tesisatı borulaması", "Metre", 2100m, 245m),
+                    ("Pompa ve kolektör grubu montajı", "Adet", 12m, 18500m),
+                    ("Basınç testi ve devreye alma", "Sistem", 8m, 12000m)
+                }
+            };
+
+            for (int i = 0; i < itemDefinitions.Length; i++)
+            {
+                var item = itemDefinitions[i];
+                string positionNumber = $"{definition.Number}-P{i + 1:00}";
+                bool itemExists = await context.ContractItems.AnyAsync(existing => existing.ContractId == contract.Id && existing.PozNo == positionNumber);
+                if (!itemExists)
+                {
+                    await context.ContractItems.AddAsync(new ContractItem
+                    {
+                        ContractId = contract.Id,
+                        PozNo = positionNumber,
+                        Description = item.Description,
+                        Unit = item.Unit,
+                        Quantity = item.Quantity,
+                        UnitPrice = item.UnitPrice,
+                        TotalPrice = item.Quantity * item.UnitPrice
+                    });
+                }
+            }
+
+            await context.SaveChangesAsync();
+            contract.TotalAmount = await context.ContractItems
+                .Where(item => item.ContractId == contract.Id)
+                .SumAsync(item => item.TotalPrice);
+            await context.SaveChangesAsync();
         }
     }
 

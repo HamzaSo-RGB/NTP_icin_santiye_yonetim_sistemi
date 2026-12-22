@@ -140,7 +140,7 @@ public partial class MainRibbonForm : RibbonForm
             var ctrl = OpenTaskModule();
             ctrl.ExportToExcel();
         };
-        barBtnDailyReports.ItemClick += (_, _) => OpenPlaceholderModule(AppModule.TasksAndReports, "Günlük Şantiye Raporları", "Saha günlük faaliyet, hava durumu ve fotoğraf raporları.");
+        barBtnDailyReports.ItemClick += (_, _) => OpenDailyReportModule();
         barBtnEmployees.ItemClick += (_, _) => OpenEmployeeModule();
         barBtnNewEmployee.ItemClick += async (_, _) =>
         {
@@ -401,6 +401,24 @@ public partial class MainRibbonForm : RibbonForm
         barBtnNewEmployee.Enabled = canManage;
         barBtnEditEmployee.Enabled = canManage && hasSelection;
         barBtnDeleteEmployee.Enabled = canManage && hasSelection;
+    }
+
+    private DailyReportModuleControl OpenDailyReportModule()
+    {
+        const string key = "Module_DailyReports";
+        var existingDoc = tabbedView.Documents.FirstOrDefault(document => Equals(document.Tag, key));
+        if (existingDoc != null)
+        {
+            tabbedView.Controller.Activate(existingDoc);
+            return (DailyReportModuleControl)existingDoc.Control;
+        }
+
+        var control = _serviceProvider.GetRequiredService<DailyReportModuleControl>();
+        var document = tabbedView.AddDocument(control);
+        document.Caption = control.ModuleTitle;
+        document.Tag = key;
+        tabbedView.Controller.Activate(document);
+        return control;
     }
 
     private AttendanceModuleControl OpenAttendanceModule()

@@ -1069,6 +1069,30 @@ public static class DataSeeder
                 }
             }
         }
+
+        // 19. Günlük raporları tablo bazında boşsa fotoğrafsız ekle
+        if (!await context.DailyReports.AnyAsync())
+        {
+            var project = await context.Projects.OrderBy(item => item.Id).FirstOrDefaultAsync();
+            var preparer = await context.Users.FirstOrDefaultAsync(user => user.Username == "admin");
+            if (project != null && preparer != null)
+            {
+                var reports = Enumerable.Range(1, 10).Select(index => new DailyReport
+                {
+                    ProjectId = project.Id,
+                    ReportDate = DateTime.Today.AddDays(-index),
+                    WeatherCondition = index % 2 == 0 ? "Parçalı Bulutlu" : "Açık",
+                    Temperature = 12 + index,
+                    TotalWorkersCount = 34 + index,
+                    WorkDoneSummary = $"Blok {((index - 1) % 4) + 1} katında kalıp ve donatı imalatı sürdürüldü. Günlük saha kontrolü tamamlandı.",
+                    IssuesAndBlockers = index % 3 == 0 ? "Malzeme sevkiyatında kısa süreli gecikme yaşandı." : null,
+                    SafetyNotes = "Günlük kişisel koruyucu donanım kontrolleri yapıldı.",
+                    PreparedByUserId = preparer.Id
+                }).ToList();
+                await context.DailyReports.AddRangeAsync(reports);
+                await context.SaveChangesAsync();
+            }
+        }
     }
 
     private static string BuildSyntheticVkn(int index)

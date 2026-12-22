@@ -57,6 +57,7 @@ internal static class Program
         services.AddTransient<MainRibbonForm>();
         services.AddTransient<ProjectListControl>();
         services.AddTransient<TaskModuleControl>();
+        services.AddTransient<DailyReportModuleControl>();
         services.AddTransient<EmployeeListControl>();
         services.AddTransient<AttendanceModuleControl>();
         services.AddTransient<AdvanceControl>();

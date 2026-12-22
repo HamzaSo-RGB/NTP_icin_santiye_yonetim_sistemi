@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SantiyeYS.Business.Services;
+using SantiyeYS.Core.Interfaces;
 using SantiyeYS.Data;
 
 namespace SantiyeYS.Business;
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IReportDataService, ReportDataService>();
+        services.AddScoped<IAssistantFunctionRegistry, AssistantFunctionRegistry>();
 
         return services;
     }

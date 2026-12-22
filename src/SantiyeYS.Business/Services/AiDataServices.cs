@@ -88,14 +88,36 @@ public sealed partial class AiChatLogStore : IAiChatLogStore
     /// <inheritdoc />
     public async Task SaveAsync(int? userId, string prompt, string response, CancellationToken cancellationToken = default)
     {
+        await SaveForProjectAsync(userId, _sessionContext.ActiveProjectId, prompt, response, cancellationToken);
+    }
+
+    public async Task SaveForProjectAsync(int? userId, int projectId, string prompt, string response, CancellationToken cancellationToken = default)
+    {
+        await SaveForProjectAsync(userId, (int?)projectId, prompt, response, cancellationToken);
+    }
+
+    private async Task SaveForProjectAsync(int? userId, int? projectId, string prompt, string response, CancellationToken cancellationToken)
+    {
         await _unitOfWork.Repository<AiChatLog>().AddAsync(new AiChatLog
         {
             UserId = userId ?? _sessionContext.CurrentUser?.Id,
+            ProjectId = projectId,
             Prompt = RedactPersonalData(prompt),
             Response = RedactPersonalData(response),
             Sentiment = "Nötr"
         }, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AiChatLogMessage>> GetRecentAsync(int? userId, int projectId, int count = 6, CancellationToken cancellationToken = default)
+    {
+        if (userId is not int id) return Array.Empty<AiChatLogMessage>();
+        int take = Math.Clamp(count, 1, 6);
+        var logs = await _unitOfWork.Repository<AiChatLog>().GetAsync(
+            log => log.UserId == id && log.ProjectId == projectId,
+            query => query.OrderByDescending(log => log.CreatedAt),
+            cancellationToken);
+        return logs.Take(take).Reverse().Select(log => new AiChatLogMessage(log.Prompt, log.Response)).ToList();
     }
 
     private static string RedactPersonalData(string value) => IdentityNumberRegex().Replace(PhoneNumberRegex().Replace(value, "[kişisel veri]"), "[kişisel veri]");

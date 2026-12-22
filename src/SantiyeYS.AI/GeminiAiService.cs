@@ -15,18 +15,18 @@ public sealed class GeminiAiService : IAiService
     private readonly string _apiKey;
     private readonly string _model;
     private readonly string _baseUrl;
-    private readonly IAiReadOnlyDataProvider _dataProvider;
+    private readonly IAssistantFunctionRegistry _functionRegistry;
     private readonly IAiChatLogStore _logStore;
     private readonly Func<int?> _userIdAccessor;
 
-    public GeminiAiService(HttpClient httpClient, IConfiguration configuration, IAiReadOnlyDataProvider dataProvider, IAiChatLogStore logStore, Func<int?> userIdAccessor)
+    public GeminiAiService(HttpClient httpClient, IConfiguration configuration, IAssistantFunctionRegistry functionRegistry, IAiChatLogStore logStore, Func<int?> userIdAccessor)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         ArgumentNullException.ThrowIfNull(configuration);
         _apiKey = configuration["AiSettings:ApiKey"] ?? string.Empty;
         _model = configuration["AiSettings:Model"] ?? "gemini-2.5-flash";
         _baseUrl = configuration["AiSettings:BaseUrl"] ?? "https://generativelanguage.googleapis.com/v1beta";
-        _dataProvider = dataProvider ?? throw new ArgumentNullException(nameof(dataProvider));
+        _functionRegistry = functionRegistry ?? throw new ArgumentNullException(nameof(functionRegistry));
         _logStore = logStore ?? throw new ArgumentNullException(nameof(logStore));
         _userIdAccessor = userIdAccessor ?? throw new ArgumentNullException(nameof(userIdAccessor));
     }
@@ -54,40 +54,135 @@ public sealed class GeminiAiService : IAiService
     {
         string safeQuestion = AiPrivacyFilter.Redact(question).Trim();
         if (string.IsNullOrWhiteSpace(safeQuestion)) return "Lütfen bir soru yazınız.";
-        const string functions = "CriticalStock, OverdueTasks, MonthlyProgressPayment, OpenPurchaseOrders, ActiveEmployees";
-        var (selection, selectionError) = await GenerateAsync(
-            $"Kullanıcının Türkçe sorusu için yalnızca uygun güvenli fonksiyon adını seç. Ham SQL üretme, başka metin yazma. Uygun değilse NONE döndür. İzinli adlar: {functions}. Soru: {safeQuestion}", cancellationToken);
+        if (projectId <= 0) return "Asistanı kullanmak için geçerli bir aktif şantiye seçiniz.";
+
+        int? userId = _userIdAccessor();
+        var history = await _logStore.GetRecentAsync(userId, projectId, 3, cancellationToken);
+        string context = history.Count == 0 ? "Önceki sohbet geçmişi yok." : "Son 6 mesaj:\n" +
+            string.Join("\n", history.Select(m => $"Kullanıcı: {AiPrivacyFilter.Redact(m.Prompt)}\nAsistan: {AiPrivacyFilter.Redact(m.Response)}"));
+        var categoryList = JsonSerializer.Serialize(_functionRegistry.Categories.Select(c => new { key = c.Category.ToString(), c.Name, c.Description }));
+        var (categoryText, categoryError) = await GenerateAsync(
+            $"Soruyu yalnızca şu kategorilerden sınıflandır; başka araç veya fonksiyon üretme. Yalnız JSON {{\"categories\":[\"CategoryKey\"]}} döndür; eşleşme yoksa boş dizi kullan. Kategoriler: {categoryList}\n{context}\nSoru: {safeQuestion}", cancellationToken);
         string answer;
-        if (selectionError != null)
+        if (categoryError != null)
         {
-            answer = selectionError;
+            answer = categoryError;
         }
-        else if (!TryParseFunction(selection!, out var function))
+        else if (!TryParseCategories(categoryText!, out var selectedCategories))
         {
-            answer = "Bu soru için tanımlı güvenli veri fonksiyonlarından uygun olanı belirleyemedim. Kritik stok, geciken görevler, bu ay hakediş, açık siparişler veya aktif personel hakkında soru sorabilirsiniz.";
+            answer = "Soru için güvenli bir sorgu eşleştiremedim; şantiye verisine erişimim yok.";
+        }
+        else if (selectedCategories.Count == 0)
+        {
+            answer = await AnswerWithoutSiteDataAsync(safeQuestion, context, cancellationToken);
         }
         else
         {
-            string summary = await GetSafeSummaryAsync(function, projectId, cancellationToken);
-            var (response, responseError) = await GenerateAsync(
-                $"Aşağıdaki özet verileri Türkçe ve kısa şekilde kullanarak kullanıcının sorusuna yanıt ver. Veri dışına çıkma ve kişisel veri çıkarımı yapma. Soru: {safeQuestion}\nGüvenli özet veri: {AiPrivacyFilter.Redact(summary)}", cancellationToken);
-            answer = response ?? responseError!;
+            var functions = _functionRegistry.GetFunctions(selectedCategories);
+            string functionList = JsonSerializer.Serialize(functions.Select(f => new { f.Name, Category = f.Category.ToString(), f.Description, f.ParametersSchema }));
+            var (callsText, callsError) = await GenerateAsync(
+                $"Yalnız aşağıdaki whitelist fonksiyonlarını seç; birden fazla olabilir, en fazla 5 tane. Ham SQL üretme. Yalnız JSON {{\"calls\":[{{\"name\":\"exact.name\",\"parameters\":{{}}}}]}} döndür; eşleşme yoksa boş dizi kullan. Fonksiyonlar: {functionList}\n{context}\nSoru: {safeQuestion}", cancellationToken);
+            if (callsError != null)
+            {
+                answer = callsError;
+            }
+            else if (!TryParseCalls(callsText!, functions, out var calls) || calls.Count == 0)
+            {
+                answer = await AnswerWithoutSiteDataAsync(safeQuestion, context, cancellationToken);
+            }
+            else
+            {
+                var results = new List<object>();
+                string? validationMessage = null;
+                foreach (var call in calls)
+                {
+                    try
+                    {
+                        results.Add(await _functionRegistry.ExecuteAsync(call.Name, projectId, call.Parameters, cancellationToken));
+                    }
+                    catch (AssistantFunctionValidationException ex)
+                    {
+                        validationMessage = ex.Message;
+                        break;
+                    }
+                }
+                if (validationMessage != null)
+                {
+                    answer = validationMessage;
+                }
+                else
+                {
+                    string data = AiPrivacyFilter.Redact(JsonSerializer.Serialize(results));
+                    var (response, responseError) = await GenerateAsync(
+                        $"Yalnız verilen sorgu sonuçlarını kullanarak Türkçe yanıtla ve sonuçları birleştir. Veri dışı çıkarım yapma; T.C. no, telefon, adres veya IBAN verme. Soru: {safeQuestion}\n{context}\nSorgu sonuçları: {data}", cancellationToken);
+                    answer = response ?? responseError!;
+                }
+            }
         }
 
         answer = AiPrivacyFilter.Redact(answer);
-        await _logStore.SaveAsync(_userIdAccessor(), safeQuestion, answer, cancellationToken);
+        await _logStore.SaveForProjectAsync(userId, projectId, safeQuestion, answer, cancellationToken);
         return answer;
     }
 
-    private async Task<string> GetSafeSummaryAsync(SafeAiFunction function, int projectId, CancellationToken cancellationToken) => function switch
+    /// <inheritdoc />
+    public IReadOnlyList<AssistantFunctionCategoryInfo> GetAssistantCategories() => _functionRegistry.Categories;
+
+    private async Task<string> AnswerWithoutSiteDataAsync(string question, string context, CancellationToken cancellationToken)
     {
-        SafeAiFunction.CriticalStock => await _dataProvider.GetCriticalStockSummaryAsync(projectId, cancellationToken),
-        SafeAiFunction.OverdueTasks => await _dataProvider.GetOverdueTaskSummaryAsync(projectId, cancellationToken),
-        SafeAiFunction.MonthlyProgressPayment => await _dataProvider.GetMonthlyProgressPaymentSummaryAsync(projectId, cancellationToken),
-        SafeAiFunction.OpenPurchaseOrders => await _dataProvider.GetOpenPurchaseOrderSummaryAsync(projectId, cancellationToken),
-        SafeAiFunction.ActiveEmployees => await _dataProvider.GetActiveEmployeeCountSummaryAsync(projectId, cancellationToken),
-        _ => throw new InvalidOperationException("Tanınmayan güvenli AI fonksiyonu.")
-    };
+        var (response, error) = await GenerateAsync(
+            $"Genel bilgi sorularını Türkçe yanıtla. Şantiye veya proje verisi sorulursa açıkça 'Bu veriye erişimim yok.' de; şantiye verisi uydurma ve eski sohbeti güncel veri gibi sunma. Soru: {question}\n{context}", cancellationToken);
+        return response ?? error!;
+    }
+
+    private static bool TryParseCategories(string json, out IReadOnlyList<AssistantFunctionCategory> categories)
+    {
+        categories = Array.Empty<AssistantFunctionCategory>();
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("categories", out var array) || array.ValueKind != JsonValueKind.Array) return false;
+            var selected = array.EnumerateArray()
+                .Where(x => x.ValueKind == JsonValueKind.String)
+                .Select(x => Enum.TryParse(x.GetString(), true, out AssistantFunctionCategory category) && Enum.IsDefined(category) ? (AssistantFunctionCategory?)category : null)
+                .Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToArray();
+            categories = selected;
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryParseCalls(string json, IReadOnlyList<AssistantFunctionDescriptor> allowedFunctions, out IReadOnlyList<AssistantFunctionCall> calls)
+    {
+        calls = Array.Empty<AssistantFunctionCall>();
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("calls", out var array) || array.ValueKind != JsonValueKind.Array) return false;
+            var allowed = allowedFunctions.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var selected = new List<AssistantFunctionCall>();
+            foreach (var item in array.EnumerateArray())
+            {
+                if (selected.Count >= 5) break;
+                if (!item.TryGetProperty("name", out var nameElement) || nameElement.ValueKind != JsonValueKind.String) continue;
+                string? name = nameElement.GetString();
+                if (name == null || !allowed.Contains(name) || selected.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
+                JsonElement parameters = item.TryGetProperty("parameters", out var value) && value.ValueKind == JsonValueKind.Object
+                    ? value.Clone()
+                    : JsonSerializer.SerializeToElement(new { });
+                selected.Add(new AssistantFunctionCall(name, parameters));
+            }
+            calls = selected;
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     private async Task<(string? Text, string? Error)> GenerateAsync(string prompt, CancellationToken cancellationToken)
     {
@@ -121,20 +216,5 @@ public sealed class GeminiAiService : IAiService
         {
             return (null, "Yapay zeka servisine bağlanılamadı. İnternet bağlantınızı ve API ayarlarını kontrol ediniz.");
         }
-    }
-
-    private static bool TryParseFunction(string value, out SafeAiFunction function)
-    {
-        string token = value.Trim().Trim('`', '"', '\'', '.', ':');
-        return Enum.TryParse(token, ignoreCase: true, out function) && Enum.IsDefined(function);
-    }
-
-    private enum SafeAiFunction
-    {
-        CriticalStock,
-        OverdueTasks,
-        MonthlyProgressPayment,
-        OpenPurchaseOrders,
-        ActiveEmployees
     }
 }

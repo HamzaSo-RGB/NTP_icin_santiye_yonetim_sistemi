@@ -1070,27 +1070,1076 @@ public static class DataSeeder
             }
         }
 
-        // 19. Günlük raporları tablo bazında boşsa fotoğrafsız ekle
-        if (!await context.DailyReports.AnyAsync())
+
+        await SeedProjectsAndTasksAsync(context);
+        await SeedSubcontractorsAndContractsAsync(context);
+        await SeedProgressPaymentsAsync(context);
+        await SeedEmployeesAttendanceAndAdvancesAsync(context);
+        await SeedWarehousesSuppliersAndMaterialsAsync(context);
+        await SeedStockMovementsAsync(context);
+        await SeedProcurementAsync(context);
+        await SeedDailyReportsAsync(context);
+    }
+
+    private static async Task SeedProjectsAndTasksAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var projectDefinitions = new (string Code, string Name, string Address, string City, int StartOffset, int EndOffset, decimal Budget, ProjectStatus Status, string Description)[]
         {
-            var project = await context.Projects.OrderBy(item => item.Id).FirstOrDefaultAsync();
-            var preparer = await context.Users.FirstOrDefaultAsync(user => user.Username == "admin");
-            if (project != null && preparer != null)
+            ("SNT-ANK-03", "Ankara Yenişehir Eğitim Kampüsü", "Üniversiteler Mah. 1600. Cad. No:18 Çankaya", "Ankara", -210, 180, 95_000_000m, ProjectStatus.DevamEdiyor, "Eğitim ve laboratuvar binaları yapım işi."),
+            ("SNT-BRS-04", "Bursa Nilüfer Sağlık Kompleksi", "Odunluk Mah. Akademi Cad. No:24 Nilüfer", "Bursa", -150, 300, 175_000_000m, ProjectStatus.Planlama, "Poliklinik ve sağlık hizmetleri kompleksi."),
+            ("SNT-ANT-05", "Antalya Lara Turizm Tesisi", "Güzeloba Mah. Turizm Yolu No:7 Muratpaşa", "Antalya", -300, 30, 125_000_000m, ProjectStatus.DevamEdiyor, "Tamamlanmaya yakın konaklama tesisi; teslim işleri sürüyor.")
+        };
+
+        foreach (var item in projectDefinitions)
+        {
+            bool exists = await context.Projects.AnyAsync(project => project.ProjectCode == item.Code || project.Name == item.Name);
+            if (exists)
             {
-                var reports = Enumerable.Range(1, 10).Select(index => new DailyReport
+                continue;
+            }
+
+            await context.Projects.AddAsync(new Project
+            {
+                ProjectCode = item.Code,
+                Name = item.Name,
+                Address = item.Address,
+                City = item.City,
+                StartDate = today.AddDays(item.StartOffset),
+                EndDate = today.AddDays(item.EndOffset),
+                Budget = item.Budget,
+                Status = item.Status,
+                Description = item.Description
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var projects = await context.Projects
+            .Where(project => project.ProjectCode == "SNT-ANK-03" || project.ProjectCode == "SNT-BRS-04" || project.ProjectCode == "SNT-ANT-05")
+            .ToListAsync();
+
+        foreach (var project in projects)
+        {
+            string prefix = $"DEMO-{project.ProjectCode}";
+            DateTime day = today;
+
+            async Task<ProjectTask> EnsureTaskAsync(string suffix, string title, int startOffset, int endOffset, int progress, ProjectTaskStatus status, int? parentId = null, int? predecessorId = null)
+            {
+                string key = $"{prefix}-{suffix}";
+                var task = await context.ProjectTasks.FirstOrDefaultAsync(existing => existing.ProjectId == project.Id && existing.Title == key);
+                if (task != null)
+                {
+                    return task;
+                }
+
+                task = new ProjectTask
                 {
                     ProjectId = project.Id,
-                    ReportDate = DateTime.Today.AddDays(-index),
-                    WeatherCondition = index % 2 == 0 ? "Parçalı Bulutlu" : "Açık",
-                    Temperature = 12 + index,
-                    TotalWorkersCount = 34 + index,
-                    WorkDoneSummary = $"Blok {((index - 1) % 4) + 1} katında kalıp ve donatı imalatı sürdürüldü. Günlük saha kontrolü tamamlandı.",
-                    IssuesAndBlockers = index % 3 == 0 ? "Malzeme sevkiyatında kısa süreli gecikme yaşandı." : null,
-                    SafetyNotes = "Günlük kişisel koruyucu donanım kontrolleri yapıldı.",
-                    PreparedByUserId = preparer.Id
-                }).ToList();
-                await context.DailyReports.AddRangeAsync(reports);
+                    Title = key,
+                    Description = title,
+                    StartDate = day.AddDays(startOffset),
+                    EndDate = day.AddDays(endOffset),
+                    ProgressPercentage = progress,
+                    Status = status,
+                    ParentId = parentId,
+                    PredecessorId = predecessorId
+                };
+                await context.ProjectTasks.AddAsync(task);
                 await context.SaveChangesAsync();
+                return task;
+            }
+
+            var phase1 = await EnsureTaskAsync("1", "Hazırlık ve temel imalatları", -120, 15, 55, ProjectTaskStatus.DevamEdiyor);
+            var phase2 = await EnsureTaskAsync("2", "Taşıyıcı sistem imalatları", -10, 60, 25, ProjectTaskStatus.DevamEdiyor);
+            var phase3 = await EnsureTaskAsync("3", "Tesisat ve ince işler", 20, 120, 0, ProjectTaskStatus.Baslamadi);
+
+            var group1 = await EnsureTaskAsync("1.1", "Hafriyat ve zemin hazırlığı", -120, -61, 100, ProjectTaskStatus.Tamamlandi, phase1.Id);
+            var group2 = await EnsureTaskAsync("1.2", "Temel ve bodrum işleri", -60, 15, 70, ProjectTaskStatus.DevamEdiyor, phase1.Id);
+            var group3 = await EnsureTaskAsync("2.1", "Kolon, kiriş ve döşeme işleri", -10, 60, 25, ProjectTaskStatus.DevamEdiyor, phase2.Id);
+            var group4 = await EnsureTaskAsync("3.1", "Mekanik ve elektrik tesisatı", 20, 120, 0, ProjectTaskStatus.Baslamadi, phase3.Id);
+
+            var excavation = await EnsureTaskAsync("1.1.1", "Kazı ve iksa imalatı", -120, -91, 100, ProjectTaskStatus.Tamamlandi, group1.Id);
+            await EnsureTaskAsync("1.1.2", "Grobeton ve saha drenajı", -90, -61, 100, ProjectTaskStatus.Tamamlandi, group1.Id, excavation.Id);
+            var rebar = await EnsureTaskAsync("1.2.1", "Temel donatı montajı", -60, -30, 100, ProjectTaskStatus.Tamamlandi, group2.Id);
+            await EnsureTaskAsync("1.2.2", "Temel beton dökümü", -29, -1, 65, ProjectTaskStatus.DevamEdiyor, group2.Id, rebar.Id);
+            await EnsureTaskAsync("2.1.1", "Kat kalıp ve beton imalatı", -10, 20, 25, ProjectTaskStatus.DevamEdiyor, group3.Id);
+            await EnsureTaskAsync("3.1.1", "Tesisat testleri ve devreye alma", 20, 60, 0, ProjectTaskStatus.Baslamadi, group4.Id);
+        }
+    }
+
+    private static async Task SeedSubcontractorsAndContractsAsync(AppDbContext context)
+    {
+        var subcontractorDefinitions = new (string Name, string Contact, string Trade, string City)[]
+        {
+            ("Pera Alçıpan Boya Uygulama Ltd. Şti.", "Egehan Koç", "Alçıpan ve boya", "Ankara"),
+            ("Doruk Çelik Montaj Sanayi Ltd. Şti.", "Sarp Yalçın", "Çelik imalat ve montaj", "Bursa"),
+            ("Bereket Hafriyat Taahhüt Ltd. Şti.", "Arda Erdem", "Hafriyat", "Antalya")
+        };
+
+        int taxIndex = 8;
+        int phoneIndex = 1;
+        foreach (var item in subcontractorDefinitions)
+        {
+            if (await context.Subcontractors.AnyAsync(subcontractor => subcontractor.CompanyName == item.Name))
+            {
+                continue;
+            }
+
+            string taxNumber;
+            do
+            {
+                taxNumber = BuildSyntheticVkn(taxIndex++);
+            }
+            while (await context.Subcontractors.AnyAsync(subcontractor => subcontractor.TaxNumber == taxNumber) ||
+                   await context.Suppliers.AnyAsync(supplier => supplier.TaxNumber == taxNumber));
+
+            await context.Subcontractors.AddAsync(new Subcontractor
+            {
+                CompanyName = item.Name,
+                ContactPerson = item.Contact,
+                PhoneNumber = $"055500000{phoneIndex++:00}",
+                Email = $"iletisim{taxIndex}@ornek-firma.local",
+                TaxOffice = $"{item.City} Merkez",
+                TaxNumber = taxNumber,
+                TradeCategory = item.Trade,
+                Address = item.City,
+                IsActive = true
+            });
+            await context.SaveChangesAsync();
+        }
+
+        DateTime today = DateTime.Today;
+        var contracts = new (string Number, string Title, string ProjectCode, string SubcontractorName, int StartOffset, int EndOffset)[]
+        {
+            ("SZL-DEMO-004", "Alçıpan Bölme ve Boya İşleri", "SNT-ANK-03", subcontractorDefinitions[0].Name, -90, 150),
+            ("SZL-DEMO-005", "Çelik Çatı ve Platform İmalatları", "SNT-BRS-04", subcontractorDefinitions[1].Name, -60, 180),
+            ("SZL-DEMO-006", "Saha Hafriyat ve Nakliye İşleri", "SNT-ANT-05", subcontractorDefinitions[2].Name, -120, 45),
+            ("SZL-DEMO-007", "Mekanik Tesisat Montajı", "SNT-ANK-03", "Marmara Mekanik & İklimlendirme Ltd. Şti.", -45, 210)
+        };
+
+        foreach (var definition in contracts)
+        {
+            var project = await context.Projects.FirstOrDefaultAsync(item => item.ProjectCode == definition.ProjectCode);
+            var subcontractor = await context.Subcontractors.FirstOrDefaultAsync(item => item.CompanyName == definition.SubcontractorName);
+            if (project == null || subcontractor == null)
+            {
+                throw new InvalidOperationException($"'{definition.Number}' sözleşmesi için şantiye veya taşeron bulunamadı.");
+            }
+
+            var contract = await context.Contracts.FirstOrDefaultAsync(item => item.ContractNumber == definition.Number);
+            if (contract == null)
+            {
+                contract = new Contract
+                {
+                    ProjectId = project.Id,
+                    SubcontractorId = subcontractor.Id,
+                    ContractNumber = definition.Number,
+                    Title = definition.Title,
+                    StartDate = today.AddDays(definition.StartOffset),
+                    EndDate = today.AddDays(definition.EndOffset),
+                    Status = ContractStatus.Yururlukte,
+                    RetentionRate = 5m
+                };
+                await context.Contracts.AddAsync(contract);
+                await context.SaveChangesAsync();
+            }
+
+            var itemDefinitions = definition.Number switch
+            {
+                "SZL-DEMO-004" => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("Metal karkas bölme duvar imalatı", "m2", 1800m, 420m),
+                    ("Yangına dayanıklı alçıpan kaplama", "m2", 2400m, 185m),
+                    ("Derz bandı ve saten alçı uygulaması", "m2", 3600m, 95m),
+                    ("Astar ve iç cephe boya uygulaması", "m2", 5200m, 78m),
+                    ("Asma tavan taşıyıcı sistemi", "m2", 1250m, 310m)
+                },
+                "SZL-DEMO-005" => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("Çelik çatı ana taşıyıcı imalatı", "Ton", 48m, 68500m),
+                    ("Çelik makas ve aşık montajı", "Ton", 32m, 72000m),
+                    ("Platform korkuluk ve merdivenleri", "Metre", 680m, 1850m),
+                    ("Cıvatalı birleşim ve saha kaynağı", "Adet", 950m, 420m)
+                },
+                "SZL-DEMO-006" => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("Genel saha kazısı ve yükleme", "m3", 8200m, 165m),
+                    ("Uygun zemin dolgu ve serme", "m3", 4600m, 210m),
+                    ("Kırmataş temel tabakası", "m3", 1900m, 490m),
+                    ("Hafriyat nakliyesi", "Sefer", 740m, 1250m),
+                    ("Saha tesviye ve sıkıştırma", "m2", 6800m, 42m)
+                },
+                _ => new (string Description, string Unit, decimal Quantity, decimal UnitPrice)[]
+                {
+                    ("PPRC temiz su hattı montajı", "Metre", 3800m, 125m),
+                    ("PVC atık su kolonu montajı", "Metre", 1600m, 185m),
+                    ("Yangın tesisatı borulaması", "Metre", 2100m, 245m),
+                    ("Pompa ve kolektör grubu montajı", "Adet", 12m, 18500m),
+                    ("Basınç testi ve devreye alma", "Sistem", 8m, 12000m)
+                }
+            };
+
+            for (int i = 0; i < itemDefinitions.Length; i++)
+            {
+                var item = itemDefinitions[i];
+                string positionNumber = $"{definition.Number}-P{i + 1:00}";
+                bool itemExists = await context.ContractItems.AnyAsync(existing => existing.ContractId == contract.Id && existing.PozNo == positionNumber);
+                if (!itemExists)
+                {
+                    await context.ContractItems.AddAsync(new ContractItem
+                    {
+                        ContractId = contract.Id,
+                        PozNo = positionNumber,
+                        Description = item.Description,
+                        Unit = item.Unit,
+                        Quantity = item.Quantity,
+                        UnitPrice = item.UnitPrice,
+                        TotalPrice = item.Quantity * item.UnitPrice
+                    });
+                }
+            }
+
+            await context.SaveChangesAsync();
+            contract.TotalAmount = await context.ContractItems
+                .Where(item => item.ContractId == contract.Id)
+                .SumAsync(item => item.TotalPrice);
+            await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task SeedProgressPaymentsAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var contracts = await context.Contracts
+            .Include(contract => contract.Items)
+            .OrderBy(contract => contract.ContractNumber)
+            .ToListAsync();
+
+        foreach (var contract in contracts)
+        {
+            for (int paymentNumber = 1; paymentNumber <= 2; paymentNumber++)
+            {
+                var payment = await context.ProgressPayments.FirstOrDefaultAsync(item =>
+                    item.ContractId == contract.Id && item.PaymentNumber == paymentNumber);
+                if (payment == null)
+                {
+                    payment = new ProgressPayment
+                    {
+                        ProjectId = contract.ProjectId,
+                        SubcontractorId = contract.SubcontractorId,
+                        ContractId = contract.Id,
+                        PaymentNumber = paymentNumber,
+                        Period = today.AddMonths(paymentNumber - 3).ToString("MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")),
+                        Status = paymentNumber == 1 ? ProgressPaymentStatus.Odendi : ProgressPaymentStatus.Onaylandi,
+                        VatRate = 20m
+                    };
+                    await context.ProgressPayments.AddAsync(payment);
+                    await context.SaveChangesAsync();
+                }
+
+                var existingItemIds = await context.ProgressPaymentItems
+                    .Where(item => item.ProgressPaymentId == payment.Id && item.ContractItemId.HasValue)
+                    .Select(item => item.ContractItemId!.Value)
+                    .ToListAsync();
+                var priorCumulativeItems = await context.ProgressPaymentItems
+                    .Where(item => item.ProgressPaymentId != payment.Id &&
+                                   item.ContractItemId.HasValue &&
+                                   contract.Items.Select(contractItem => contractItem.Id).Contains(item.ContractItemId.Value) &&
+                                   item.ProgressPayment!.PaymentNumber < paymentNumber &&
+                                   (item.ProgressPayment.Status == ProgressPaymentStatus.Onaylandi || item.ProgressPayment.Status == ProgressPaymentStatus.Odendi))
+                    .ToListAsync();
+
+                foreach (var contractItem in contract.Items)
+                {
+                    if (existingItemIds.Contains(contractItem.Id))
+                    {
+                        continue;
+                    }
+
+                    decimal previousCumulative = priorCumulativeItems
+                        .Where(item => item.ContractItemId == contractItem.Id)
+                        .Select(item => item.CumulativeQuantity)
+                        .DefaultIfEmpty(0m)
+                        .Max();
+                    decimal desiredCumulative = Math.Round(contractItem.Quantity * (paymentNumber == 1 ? 0.30m : 0.55m), 2);
+                    decimal cumulative = Math.Max(previousCumulative, desiredCumulative);
+                    if (cumulative <= previousCumulative && previousCumulative < contractItem.Quantity)
+                    {
+                        cumulative = Math.Min(contractItem.Quantity, previousCumulative + Math.Max(0.01m, contractItem.Quantity * 0.05m));
+                    }
+
+                    decimal quantity = cumulative - previousCumulative;
+                    await context.ProgressPaymentItems.AddAsync(new ProgressPaymentItem
+                    {
+                        ProgressPaymentId = payment.Id,
+                        ContractItemId = contractItem.Id,
+                        PozNo = contractItem.PozNo,
+                        Description = contractItem.Description,
+                        PreviousCumulativeQuantity = previousCumulative,
+                        CumulativeQuantity = cumulative,
+                        Quantity = quantity,
+                        Unit = contractItem.Unit,
+                        UnitPrice = contractItem.UnitPrice,
+                        TotalPrice = Math.Round(quantity * contractItem.UnitPrice, 2)
+                    });
+                }
+
+                await context.SaveChangesAsync();
+                var paymentItems = await context.ProgressPaymentItems
+                    .Where(item => item.ProgressPaymentId == payment.Id)
+                    .ToListAsync();
+                payment.GrossAmount = paymentItems.Sum(item => item.TotalPrice);
+                payment.TotalDeductions = Math.Round(payment.GrossAmount * 0.05948m, 2);
+                payment.VatAmount = Math.Round(payment.GrossAmount * payment.VatRate / 100m, 2);
+                payment.NetAmount = payment.GrossAmount - payment.TotalDeductions + payment.VatAmount;
+                await context.SaveChangesAsync();
+            }
+        }
+    }
+
+    private static async Task SeedEmployeesAttendanceAndAdvancesAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var names = new (string FirstName, string LastName)[]
+        {
+            ("Mert", "Kara"), ("Onur", "Erdem"), ("Deniz", "Acar"), ("Barış", "Güneş"), ("Kaan", "Özkan"),
+            ("Eren", "Yalçın"), ("Aras", "Şimşek"), ("Bora", "Polat"), ("Umut", "Kurt"), ("Tuna", "Avcı"),
+            ("Kerem", "Kılıç"), ("Oğuz", "Yalçınkaya"), ("Tolga", "Akın"), ("Cihan", "Eroğlu"), ("Furkan", "Keskin"),
+            ("Batuhan", "Aktaş"), ("Yasin", "Çakır"), ("Volkan", "Özer"), ("Serhat", "Bulut"), ("Alper", "Aydın"),
+            ("Sami", "Karaca"), ("Eray", "Doğan"), ("Gökhan", "Tekin"), ("Orhan", "Duman"), ("Hakan", "Taş"),
+            ("Berk", "Kaplan"), ("Ulaş", "Arslan"), ("Efe", "Yılmaz"), ("Yiğit", "Güler"), ("Özgür", "Sezer"),
+            ("Cemil", "Yüce"), ("Emir", "Turan"), ("Okan", "Ekinci"), ("Kadir", "Toprak"), ("Sinan", "Sönmez"),
+            ("Levent", "Çelik"), ("Mahir", "Bayram"), ("Serkan", "Baş"), ("Ahmet", "Işık"), ("Fırat", "Çalışkan"),
+            ("Taylan", "Şen"), ("Murat", "Öztürk"), ("Kubilay", "Özdemir"), ("Berkay", "Şahin"), ("Hüseyin", "Altın"),
+            ("Kemal", "Gök"), ("İlker", "Başaran"), ("Erdem", "Güven"), ("Sercan", "Alkan"), ("Rıza", "Karabulut")
+        };
+        string[] titles = ["Formen", "Usta", "Kalfa", "Kalıpçı", "Demirci", "Elektrikçi", "Tesisatçı", "Operatör", "İşçi", "Güvenlik"];
+        decimal[] wages = [2600m, 2200m, 1900m, 1850m, 1950m, 2100m, 2150m, 2700m, 1500m, 1600m];
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+        var subcontractors = await context.Subcontractors.OrderBy(subcontractor => subcontractor.Id).ToListAsync();
+        var employees = await context.Employees.OrderBy(employee => employee.Id).ToListAsync();
+        var projectCounts = projects.ToDictionary(project => project.Id, project => employees.Count(employee => employee.ProjectId == project.Id));
+        var usedIdentityNumbers = employees.Select(employee => employee.IdentityNumber).ToHashSet(StringComparer.Ordinal);
+        var assignedSubcontractorCount = employees.Count(employee => employee.SubcontractorId.HasValue);
+        int identityIndex = 21;
+        int newEmployeeIndex = 0;
+
+        foreach (var name in names)
+        {
+            if (employees.Count >= 70)
+            {
+                break;
+            }
+            if (employees.Any(employee => employee.FirstName == name.FirstName && employee.LastName == name.LastName))
+            {
+                continue;
+            }
+
+            var project = projects
+                .OrderBy(item => projectCounts[item.Id])
+                .ThenBy(item => item.ProjectCode)
+                .First();
+            string identityNumber;
+            do
+            {
+                identityNumber = BuildSyntheticTckn(identityIndex++);
+            }
+            while (usedIdentityNumbers.Contains(identityNumber));
+
+            int titleIndex = newEmployeeIndex % titles.Length;
+            DateTime hireDate = newEmployeeIndex switch
+            {
+                0 or 1 or 2 => today.AddDays(-180),
+                3 => today.AddDays(-7),
+                4 => today.AddDays(-16),
+                5 => today.AddDays(-25),
+                _ => today.AddDays(-90 - (newEmployeeIndex * 11 % 240))
+            };
+            DateTime? terminationDate = newEmployeeIndex < 3 ? today.AddDays(-20 - newEmployeeIndex * 10) : null;
+            int? subcontractorId = assignedSubcontractorCount < 20 && subcontractors.Count > 0
+                ? subcontractors[newEmployeeIndex % subcontractors.Count].Id
+                : null;
+
+            var employee = new Employee
+            {
+                FirstName = name.FirstName,
+                LastName = name.LastName,
+                IdentityNumber = identityNumber,
+                PhoneNumber = $"0555{employees.Count + 1:0000000}",
+                Email = $"personel{employees.Count + 1}@santiyeys.local",
+                Address = $"{project.City} şantiye lojmanları",
+                Title = titles[titleIndex],
+                DailyWage = wages[titleIndex],
+                Team = $"{titles[titleIndex]} Ekibi",
+                ProjectId = project.Id,
+                SubcontractorId = subcontractorId,
+                HireDate = hireDate,
+                TerminationDate = terminationDate,
+                IsActive = !terminationDate.HasValue
+            };
+            await context.Employees.AddAsync(employee);
+            await context.SaveChangesAsync();
+
+            employees.Add(employee);
+            usedIdentityNumbers.Add(identityNumber);
+            projectCounts[project.Id]++;
+            if (subcontractorId.HasValue)
+            {
+                assignedSubcontractorCount++;
+            }
+            newEmployeeIndex++;
+        }
+
+        foreach (var project in projects.Where(project => !project.ProjectManagerId.HasValue))
+        {
+            var manager = employees.FirstOrDefault(employee => employee.ProjectId == project.Id && employee.IsActive);
+            if (manager != null)
+            {
+                project.ProjectManagerId = manager.Id;
+            }
+        }
+        await context.SaveChangesAsync();
+
+        var activeEmployees = employees
+            .Where(employee => employee.IsActive && !employee.TerminationDate.HasValue && employee.ProjectId.HasValue)
+            .ToList();
+        var existingAttendance = (await context.Attendances
+            .Select(attendance => new { attendance.EmployeeId, attendance.Date })
+            .ToListAsync())
+            .Select(item => (item.EmployeeId, item.Date.Date))
+            .ToHashSet();
+        var random = new Random(42);
+        DateTime attendanceStart = new(today.Year, today.Month, 1);
+        attendanceStart = attendanceStart.AddMonths(-2);
+        var attendanceBatch = new List<Attendance>(500);
+
+        foreach (var project in projects)
+        {
+            var siteEmployees = activeEmployees.Where(employee => employee.ProjectId == project.Id).OrderBy(employee => employee.Id).ToList();
+            for (DateTime date = attendanceStart; date <= today; date = date.AddDays(1))
+            {
+                var eligibleEmployees = siteEmployees
+                    .Where(employee => employee.HireDate.Date <= date.Date && (!employee.TerminationDate.HasValue || employee.TerminationDate.Value.Date >= date.Date))
+                    .ToList();
+                var missingAttendance = eligibleEmployees
+                    .Where(employee => !existingAttendance.Contains((employee.Id, date.Date)))
+                    .ToList();
+                var weekdayAbsentees = date.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday
+                    ? missingAttendance.OrderBy(_ => random.Next()).Take(Math.Min(missingAttendance.Count, Math.Max(2, (int)Math.Round(missingAttendance.Count * 0.15m)))).Select(employee => employee.Id).ToHashSet()
+                    : new HashSet<int>();
+
+                foreach (var employee in eligibleEmployees)
+                {
+                    var key = (employee.Id, date.Date);
+                    if (!existingAttendance.Add(key))
+                    {
+                        continue;
+                    }
+
+                    AttendanceStatus status;
+                    if (date.DayOfWeek == DayOfWeek.Sunday || (date.DayOfWeek == DayOfWeek.Saturday && random.Next(100) < 50))
+                    {
+                        status = AttendanceStatus.HaftaTatili;
+                    }
+                    else if (date.DayOfWeek == DayOfWeek.Saturday)
+                    {
+                        status = AttendanceStatus.Geldi;
+                    }
+                    else if (weekdayAbsentees.Contains(employee.Id))
+                    {
+                        AttendanceStatus[] absenceStatuses = [AttendanceStatus.Gelmedi, AttendanceStatus.Izinli, AttendanceStatus.Raporlu, AttendanceStatus.YarimGun];
+                        status = absenceStatuses[random.Next(absenceStatuses.Length)];
+                    }
+                    else
+                    {
+                        status = AttendanceStatus.Geldi;
+                    }
+
+                    decimal overtime = status == AttendanceStatus.Geldi && random.Next(100) < 10
+                        ? random.Next(1, 5)
+                        : 0m;
+                    attendanceBatch.Add(new Attendance
+                    {
+                        EmployeeId = employee.Id,
+                        ProjectId = project.Id,
+                        Date = date.Date,
+                        Status = status,
+                        OvertimeHours = overtime
+                    });
+
+                    if (attendanceBatch.Count == 500)
+                    {
+                        await context.Attendances.AddRangeAsync(attendanceBatch);
+                        await context.SaveChangesAsync();
+                        attendanceBatch.Clear();
+                    }
+                }
+            }
+        }
+        if (attendanceBatch.Count > 0)
+        {
+            await context.Attendances.AddRangeAsync(attendanceBatch);
+            await context.SaveChangesAsync();
+        }
+
+        var advances = await context.Advances.ToListAsync();
+        var employeesWithAdvances = advances.Select(advance => advance.EmployeeId).ToHashSet();
+        foreach (var employee in activeEmployees.Where(employee => !employeesWithAdvances.Contains(employee.Id)).OrderBy(employee => employee.Id))
+        {
+            if (advances.Count >= 20)
+            {
+                break;
+            }
+
+            int advanceIndex = advances.Count;
+            DateTime requestDate = today.AddDays(-1 - (advanceIndex * 3 % 55));
+            await context.Advances.AddAsync(new Advance
+            {
+                EmployeeId = employee.Id,
+                Amount = 500m + (advanceIndex % 5) * 200m,
+                RequestDate = requestDate,
+                ApprovalDate = requestDate,
+                Status = advanceIndex % 2 == 0 ? AdvanceStatus.Odendi : AdvanceStatus.Onaylandi,
+                Description = "Sentetik demo personel avansı"
+            });
+            await context.SaveChangesAsync();
+            advances.Add(new Advance { EmployeeId = employee.Id });
+        }
+    }
+
+    private static async Task SeedWarehousesSuppliersAndMaterialsAsync(AppDbContext context)
+    {
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+        var employees = await context.Employees.ToListAsync();
+        var warehouseDefinitions = new (string Code, string Name, string Location, string ProjectCode)[]
+        {
+            ("DEP-ANK-03", "Ankara Eğitim Kampüsü Şantiye Deposu", "Lojistik alanı A", "SNT-ANK-03"),
+            ("DEP-BRS-04", "Bursa Sağlık Kompleksi Şantiye Deposu", "Ana giriş yanı", "SNT-BRS-04"),
+            ("DEP-ANT-05", "Antalya Lara Şantiye Deposu", "Servis yolu depo sahası", "SNT-ANT-05")
+        };
+
+        foreach (var item in warehouseDefinitions)
+        {
+            if (await context.Warehouses.AnyAsync(warehouse => warehouse.Code == item.Code))
+            {
+                continue;
+            }
+            var project = projects.FirstOrDefault(project => project.ProjectCode == item.ProjectCode);
+            if (project == null)
+            {
+                throw new InvalidOperationException($"'{item.Code}' deposu için şantiye bulunamadı.");
+            }
+            var manager = employees.FirstOrDefault(employee => employee.ProjectId == project.Id && employee.IsActive);
+            await context.Warehouses.AddAsync(new Warehouse
+            {
+                Code = item.Code,
+                Name = item.Name,
+                ProjectId = project.Id,
+                Location = item.Location,
+                ManagerEmployeeId = manager?.Id
+            });
+            await context.SaveChangesAsync();
+        }
+
+        if (!await context.Warehouses.AnyAsync(warehouse => warehouse.Code == "DEP-MERKEZ-01"))
+        {
+            await context.Warehouses.AddAsync(new Warehouse
+            {
+                Code = "DEP-MERKEZ-01",
+                Name = "Merkez Lojistik Deposu",
+                Location = "Merkez sevkiyat sahası"
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var supplierDefinitions = new (string Name, string Contact, string Category, string City)[]
+        {
+            ("Anka Beton ve Çimento Tedarik Ltd. Şti.", "Eylül Arslan", "Çimento ve beton", "Ankara"),
+            ("Mavi Marmara Demir Ürünleri A.Ş.", "Doruk Yıldız", "Demir", "Kocaeli"),
+            ("Kent Elektrik Malzemeleri Ltd. Şti.", "Işıl Koç", "Elektrik malzemesi", "Bursa"),
+            ("Güney Tesisat Sistemleri Ltd. Şti.", "Ege Şahin", "Tesisat", "Antalya"),
+            ("Renk Yapı Boya Sanayi Ltd. Şti.", "Alara Demir", "Boya", "İzmir"),
+            ("Güven İş Güvenliği Ürünleri Ltd. Şti.", "Mina Aydın", "İş güvenliği", "Ankara")
+        };
+        int supplierTaxIndex = 11;
+        foreach (var item in supplierDefinitions)
+        {
+            if (await context.Suppliers.AnyAsync(supplier => supplier.CompanyName == item.Name))
+            {
+                continue;
+            }
+            string taxNumber;
+            do
+            {
+                taxNumber = BuildSyntheticVkn(supplierTaxIndex++);
+            }
+            while (await context.Suppliers.AnyAsync(supplier => supplier.TaxNumber == taxNumber) ||
+                   await context.Subcontractors.AnyAsync(subcontractor => subcontractor.TaxNumber == taxNumber));
+
+            int supplierIndex = supplierTaxIndex - 11;
+            await context.Suppliers.AddAsync(new Supplier
+            {
+                CompanyName = item.Name,
+                ContactPerson = item.Contact,
+                PhoneNumber = $"0555100{supplierIndex:0000}",
+                Email = $"satis{supplierIndex}@ornek-tedarik.local",
+                TaxNumber = taxNumber,
+                TaxOffice = $"{item.City} Merkez",
+                Address = item.City
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var materialDefinitions = new (string Name, MaterialCategory Category, MaterialUnit Unit, decimal Minimum, decimal Price)[]
+        {
+            ("C25/30 Pompalı Hazır Beton", MaterialCategory.KabaYapi, MaterialUnit.Metrekup, 45m, 2350m),
+            ("C40/50 Yüksek Dayanımlı Beton", MaterialCategory.KabaYapi, MaterialUnit.Metrekup, 30m, 2850m),
+            ("Yatay Delikli Tuğla 8.5 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 1800m, 6.8m),
+            ("Yatay Delikli Tuğla 19 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 1400m, 12.5m),
+            ("Gazbeton Blok 10 cm", MaterialCategory.KabaYapi, MaterialUnit.Metrekup, 18m, 1720m),
+            ("Bims Blok 15 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 1200m, 11m),
+            ("Beyaz Portland Çimento 42.5", MaterialCategory.KabaYapi, MaterialUnit.Torba, 75m, 255m),
+            ("Kaba Duvar Örgü Harcı 25 kg", MaterialCategory.KabaYapi, MaterialUnit.Torba, 90m, 165m),
+            ("Hızlı Priz Alan Tamir Harcı 25 kg", MaterialCategory.KabaYapi, MaterialUnit.Torba, 45m, 230m),
+            ("Beton Bordür Taşı 70 cm", MaterialCategory.KabaYapi, MaterialUnit.Adet, 160m, 115m),
+            ("Nervürlü Donatı Demiri Q6", MaterialCategory.DemirCelik, MaterialUnit.Ton, 8m, 25500m),
+            ("Nervürlü Donatı Demiri Q18", MaterialCategory.DemirCelik, MaterialUnit.Ton, 18m, 23800m),
+            ("Nervürlü Donatı Demiri Q22", MaterialCategory.DemirCelik, MaterialUnit.Ton, 12m, 23900m),
+            ("Nervürlü Donatı Demiri Q25", MaterialCategory.DemirCelik, MaterialUnit.Ton, 10m, 24100m),
+            ("Tavlı Bağ Teli 1.2 mm", MaterialCategory.DemirCelik, MaterialUnit.Kilogram, 250m, 42m),
+            ("Çelik Hasır Q257", MaterialCategory.DemirCelik, MaterialUnit.Adet, 80m, 1120m),
+            ("Sıcak Haddelenmiş Lama 40x5 mm", MaterialCategory.DemirCelik, MaterialUnit.Metre, 140m, 165m),
+            ("Köşebent Profil 50x50x5 mm", MaterialCategory.DemirCelik, MaterialUnit.Metre, 110m, 230m),
+            ("NYY Enerji Kablosu 4x10 mm2", MaterialCategory.Elektrik, MaterialUnit.Metre, 250m, 185m),
+            ("Halojensiz Kablo 3x1.5 mm2", MaterialCategory.Elektrik, MaterialUnit.Metre, 600m, 24m),
+            ("PVC Elektrik Borusu 25 mm", MaterialCategory.Elektrik, MaterialUnit.Metre, 350m, 18m),
+            ("Galvaniz Kablo Kanalı 100 mm", MaterialCategory.Elektrik, MaterialUnit.Metre, 120m, 245m),
+            ("Sıva Altı Priz Mekanizması", MaterialCategory.Elektrik, MaterialUnit.Adet, 180m, 88m),
+            ("Vavien Anahtar Mekanizması", MaterialCategory.Elektrik, MaterialUnit.Adet, 90m, 105m),
+            ("Topraklama İletkeni 16 mm2", MaterialCategory.Elektrik, MaterialUnit.Metre, 180m, 68m),
+            ("Acil Durum LED Armatür 3 Saat", MaterialCategory.Elektrik, MaterialUnit.Adet, 24m, 1350m),
+            ("PPRC Kompozit Boru PN20 20 mm", MaterialCategory.MekanikTesisat, MaterialUnit.Metre, 180m, 32m),
+            ("PEX Kılıflı Temiz Su Borusu 16 mm", MaterialCategory.MekanikTesisat, MaterialUnit.Metre, 220m, 28m),
+            ("PVC Atık Su Borusu Q50", MaterialCategory.MekanikTesisat, MaterialUnit.Metre, 140m, 58m),
+            ("Pirinç Küresel Vana 1 inç", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 35m, 420m),
+            ("Panel Radyatör 600x1000 mm", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 18m, 2650m),
+            ("Dalgıç Pis Su Pompası 2.2 kW", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 3m, 18500m),
+            ("Yangın Sprinkler Başlığı 68C", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 75m, 185m),
+            ("Kelepçeli Boru Askı Takımı", MaterialCategory.MekanikTesisat, MaterialUnit.Adet, 120m, 58m),
+            ("Neme Dayanıklı Alçıpan Levha 12.5 mm", MaterialCategory.InceYapi, MaterialUnit.Metrekare, 160m, 145m),
+            ("Porselen Yer Seramiği 60x60 cm", MaterialCategory.InceYapi, MaterialUnit.Metrekare, 220m, 520m),
+            ("Esnek Seramik Yapıştırıcısı C2TES1", MaterialCategory.InceYapi, MaterialUnit.Torba, 110m, 245m),
+            ("Çimento Esaslı Derz Dolgusu 5 kg", MaterialCategory.InceYapi, MaterialUnit.Torba, 60m, 125m),
+            ("İç Cephe Astarı 15 L", MaterialCategory.InceYapi, MaterialUnit.Adet, 24m, 920m),
+            ("Silikonlu Dış Cephe Boyası 15 L", MaterialCategory.InceYapi, MaterialUnit.Adet, 28m, 1850m),
+            ("Hazır Saten Alçı 25 kg", MaterialCategory.InceYapi, MaterialUnit.Torba, 80m, 155m),
+            ("Makine Sıva Alçısı 35 kg", MaterialCategory.InceYapi, MaterialUnit.Torba, 95m, 175m),
+            ("Alçıpan Derz Bandı 90 m", MaterialCategory.InceYapi, MaterialUnit.Adet, 45m, 85m),
+            ("Laminat Parke AC4 8 mm", MaterialCategory.InceYapi, MaterialUnit.Metrekare, 180m, 390m),
+            ("XPS Isı Yalıtım Levhası 5 cm", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 180m, 245m),
+            ("Bitümlü Su Yalıtım Membranı 4 mm", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 210m, 155m),
+            ("Taşyünü Cephe Levhası 10 cm", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 150m, 460m),
+            ("Kristalize Su Yalıtım Harcı 20 kg", MaterialCategory.Yalitim, MaterialUnit.Torba, 35m, 780m),
+            ("Buhar Kesici Polietilen Örtü", MaterialCategory.Yalitim, MaterialUnit.Metrekare, 500m, 12m),
+            ("PVC Su Tutucu Bant 20 cm", MaterialCategory.Yalitim, MaterialUnit.Metre, 80m, 185m),
+            ("Baret EN 397 Sarı", MaterialCategory.Diger, MaterialUnit.Adet, 20m, 185m),
+            ("Reflektörlü İş Yeleği Turuncu", MaterialCategory.Diger, MaterialUnit.Adet, 25m, 145m),
+            ("Çelik Burunlu İş Ayakkabısı S3", MaterialCategory.Diger, MaterialUnit.Adet, 15m, 1250m),
+            ("Paraşüt Tipi Emniyet Kemeri", MaterialCategory.Diger, MaterialUnit.Adet, 8m, 1850m),
+            ("Koruyucu Gözlük Şeffaf", MaterialCategory.Diger, MaterialUnit.Adet, 30m, 95m),
+            ("Altı Köşe Somun M16 Galvaniz", MaterialCategory.Diger, MaterialUnit.Adet, 500m, 4.5m),
+            ("Çelik Dübel M10x80 mm", MaterialCategory.Diger, MaterialUnit.Adet, 250m, 12m),
+            ("Kesme Taşı 230 mm", MaterialCategory.Diger, MaterialUnit.Adet, 40m, 68m),
+            ("Silikon Mastik Beyaz 280 ml", MaterialCategory.Kimyasal, MaterialUnit.Adet, 45m, 125m),
+            ("Poliüretan Köpük 750 ml", MaterialCategory.Kimyasal, MaterialUnit.Adet, 35m, 185m)
+        };
+
+        for (int i = 0; i < materialDefinitions.Length; i++)
+        {
+            var item = materialDefinitions[i];
+            string code = $"MLZ-SEED-{i + 1:000}";
+            bool exists = await context.Materials.AnyAsync(material => material.Code == code || material.Name == item.Name);
+            if (exists)
+            {
+                continue;
+            }
+            await context.Materials.AddAsync(new Material
+            {
+                Code = code,
+                Name = item.Name,
+                Category = item.Category,
+                Unit = item.Unit,
+                MinimumStockLevel = item.Minimum,
+                UnitPrice = item.Price,
+                Description = "Sentetik örnek katalog kaydı"
+            });
+            if ((i + 1) % 20 == 0)
+            {
+                await context.SaveChangesAsync();
+            }
+        }
+        await context.SaveChangesAsync();
+    }
+
+    private static async Task SeedStockMovementsAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+        var warehouses = await context.Warehouses.ToDictionaryAsync(warehouse => warehouse.Code);
+        var materials = await context.Materials.ToDictionaryAsync(material => material.Code);
+        var plan = new List<StockMovement>(240);
+
+        void AddMovement(StockMovementType type, int? projectId, Warehouse warehouse, Material material, decimal quantity, int dayOffset, string documentNumber, Warehouse? destination = null)
+        {
+            plan.Add(new StockMovement
+            {
+                MovementType = type,
+                ProjectId = projectId,
+                WarehouseId = warehouse.Id,
+                DestinationWarehouseId = destination?.Id,
+                MaterialId = material.Id,
+                Quantity = quantity,
+                UnitPrice = material.UnitPrice,
+                TotalAmount = quantity * material.UnitPrice,
+                MovementDate = today.AddDays(dayOffset),
+                DocumentNumber = documentNumber,
+                Description = "Sentetik demo stok hareketi"
+            });
+        }
+
+        var centralWarehouse = warehouses["DEP-MERKEZ-01"];
+        var siteWarehouseCodes = new[] { "DEP-IST-01", "DEP-IZM-02", "DEP-ANK-03", "DEP-BRS-04", "DEP-ANT-05" };
+        var centralMaterials = Enumerable.Range(0, 5)
+            .Select(index => materials[$"MLZ-SEED-{(index + 2) * 5:000}"])
+            .ToList();
+
+        for (int i = 0; i < centralMaterials.Count; i++)
+        {
+            var material = centralMaterials[i];
+            AddMovement(StockMovementType.Giris, null, centralWarehouse, material, 10_000m, -120, $"SEED-STK-C-IN-{i + 1:00}");
+            for (int movementIndex = 0; movementIndex < 7; movementIndex++)
+            {
+                AddMovement(
+                    StockMovementType.Cikis,
+                    projects[i].Id,
+                    centralWarehouse,
+                    material,
+                    100m,
+                    -80 + movementIndex * 3 + i,
+                    $"SEED-STK-C-OUT-{i + 1:00}-{movementIndex + 1:00}");
+            }
+        }
+
+        for (int projectIndex = 0; projectIndex < 5; projectIndex++)
+        {
+            var project = projects.FirstOrDefault(item => item.ProjectCode == new[] { "SNT-IST-01", "SNT-IZM-02", "SNT-ANK-03", "SNT-BRS-04", "SNT-ANT-05" }[projectIndex]);
+            if (project == null)
+            {
+                throw new InvalidOperationException("Demo stok hareketleri için beklenen beş şantiye bulunamadı.");
+            }
+            var warehouse = warehouses[siteWarehouseCodes[projectIndex]];
+            var siteMaterials = Enumerable.Range(projectIndex * 5 + 6, 5)
+                .Select(index => materials[$"MLZ-SEED-{index:000}"])
+                .ToList();
+
+            for (int materialIndex = 0; materialIndex < 4; materialIndex++)
+            {
+                var material = siteMaterials[materialIndex];
+                AddMovement(StockMovementType.Giris, project.Id, warehouse, material, material.MinimumStockLevel * 2m, -120, $"SEED-STK-{project.ProjectCode}-IN-{materialIndex + 1:00}");
+                for (int movementIndex = 0; movementIndex < 7; movementIndex++)
+                {
+                    decimal quantity = material.MinimumStockLevel * (movementIndex == 6 ? 0.60m : 0.15m);
+                    AddMovement(
+                        StockMovementType.Cikis,
+                        project.Id,
+                        warehouse,
+                        material,
+                        quantity,
+                        -100 + movementIndex * 3 + materialIndex,
+                        $"SEED-STK-{project.ProjectCode}-OUT-{materialIndex + 1:00}-{movementIndex + 1:00}");
+                }
+            }
+
+            var replenishedMaterial = siteMaterials[4];
+            AddMovement(StockMovementType.Giris, project.Id, warehouse, replenishedMaterial, replenishedMaterial.MinimumStockLevel * 3m, -120, $"SEED-STK-{project.ProjectCode}-IN-05");
+            for (int movementIndex = 0; movementIndex < 5; movementIndex++)
+            {
+                AddMovement(
+                    StockMovementType.Cikis,
+                    project.Id,
+                    warehouse,
+                    replenishedMaterial,
+                    replenishedMaterial.MinimumStockLevel * 0.20m,
+                    -90 + movementIndex * 3,
+                    $"SEED-STK-{project.ProjectCode}-OUT-05-{movementIndex + 1:00}");
+            }
+
+            for (int transferIndex = 0; transferIndex < 2; transferIndex++)
+            {
+                AddMovement(
+                    StockMovementType.Transfer,
+                    project.Id,
+                    centralWarehouse,
+                    replenishedMaterial,
+                    10m,
+                    -110 + transferIndex,
+                    $"SEED-STK-XFER-{project.ProjectCode}-{transferIndex + 1:00}",
+                    warehouse);
+            }
+        }
+
+        var existingDocuments = await context.StockMovements
+            .Where(movement => movement.DocumentNumber != null)
+            .Select(movement => movement.DocumentNumber!)
+            .ToHashSetAsync();
+        var missingMovements = plan
+            .Where(movement => !existingDocuments.Contains(movement.DocumentNumber!))
+            .OrderBy(movement => movement.MovementDate)
+            .ThenBy(movement => movement.DocumentNumber)
+            .ToList();
+
+        for (int index = 0; index < missingMovements.Count; index += 100)
+        {
+            await context.StockMovements.AddRangeAsync(missingMovements.Skip(index).Take(100));
+            await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task SeedProcurementAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var requester = await context.Users.FirstOrDefaultAsync(user => user.Username == "sefi_mehmet");
+        if (requester == null)
+        {
+            throw new InvalidOperationException("Demo satın alma kayıtları için 'sefi_mehmet' kullanıcısı bulunamadı.");
+        }
+
+        var requestDefinitions = new (string Number, string ProjectCode, string MaterialCode, decimal Quantity, PurchaseRequestStatus Status)[]
+        {
+            ("PR-REL-SEED-001", "SNT-IST-01", "MLZ-SEED-001", 42m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-002", "SNT-IZM-02", "MLZ-SEED-012", 18m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-003", "SNT-ANK-03", "MLZ-SEED-019", 240m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-004", "SNT-BRS-04", "MLZ-SEED-027", 160m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-005", "SNT-ANT-05", "MLZ-SEED-035", 90m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-006", "SNT-IST-01", "MLZ-SEED-046", 120m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-007", "SNT-IZM-02", "MLZ-SEED-051", 35m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-008", "SNT-ANK-03", "MLZ-SEED-056", 220m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-009", "SNT-BRS-04", "MLZ-SEED-041", 75m, PurchaseRequestStatus.Onaylandi),
+            ("PR-REL-SEED-010", "SNT-ANT-05", "MLZ-SEED-060", 24m, PurchaseRequestStatus.Taslak)
+        };
+
+        for (int i = 0; i < requestDefinitions.Length; i++)
+        {
+            var definition = requestDefinitions[i];
+            var project = await context.Projects.FirstOrDefaultAsync(item => item.ProjectCode == definition.ProjectCode);
+            var material = await context.Materials.FirstOrDefaultAsync(item => item.Code == definition.MaterialCode);
+            if (project == null || material == null)
+            {
+                throw new InvalidOperationException($"'{definition.Number}' talebi için şantiye veya malzeme bulunamadı.");
+            }
+
+            var request = await context.PurchaseRequests.FirstOrDefaultAsync(item => item.RequestNumber == definition.Number);
+            if (request == null)
+            {
+                request = new PurchaseRequest
+                {
+                    ProjectId = project.Id,
+                    RequestNumber = definition.Number,
+                    RequestedByUserId = requester.Id,
+                    RequestDate = today.AddDays(-20 + i),
+                    RequiredDate = today.AddDays(10 + i),
+                    Status = definition.Status,
+                    Description = "Sentetik demo satın alma talebi"
+                };
+                await context.PurchaseRequests.AddAsync(request);
+                await context.SaveChangesAsync();
+            }
+
+            if (!await context.PurchaseRequestItems.AnyAsync(item => item.PurchaseRequestId == request.Id && item.MaterialId == material.Id))
+            {
+                await context.PurchaseRequestItems.AddAsync(new PurchaseRequestItem
+                {
+                    PurchaseRequestId = request.Id,
+                    MaterialId = material.Id,
+                    RequestedQuantity = definition.Quantity,
+                    Unit = material.Unit.ToString(),
+                    Description = "Şantiye saha ihtiyacı"
+                });
+                await context.SaveChangesAsync();
+            }
+        }
+
+        var orderDefinitions = new (string Number, string? RequestNumber, string ProjectCode, int SupplierIndex, string DirectMaterialCode, decimal DirectQuantity, PurchaseOrderStatus Status)[]
+        {
+            ("PO-REL-SEED-001", "PR-REL-SEED-001", "SNT-IST-01", 0, "", 0m, PurchaseOrderStatus.KismiTeslim),
+            ("PO-REL-SEED-002", "PR-REL-SEED-002", "SNT-IZM-02", 1, "", 0m, PurchaseOrderStatus.KismiTeslim),
+            ("PO-REL-SEED-003", "PR-REL-SEED-003", "SNT-ANK-03", 2, "", 0m, PurchaseOrderStatus.Tamamlandi),
+            ("PO-REL-SEED-004", "PR-REL-SEED-004", "SNT-BRS-04", 3, "", 0m, PurchaseOrderStatus.Tamamlandi),
+            ("PO-REL-SEED-005", "PR-REL-SEED-005", "SNT-ANT-05", 4, "", 0m, PurchaseOrderStatus.TedarikciyeGonderildi),
+            ("PO-REL-SEED-006", "PR-REL-SEED-006", "SNT-IST-01", 5, "", 0m, PurchaseOrderStatus.TedarikciyeGonderildi),
+            ("PO-REL-SEED-007", null, "SNT-ANT-05", 6, "MLZ-SEED-031", 80m, PurchaseOrderStatus.Iptal)
+        };
+        var suppliers = await context.Suppliers.OrderBy(supplier => supplier.Id).ToListAsync();
+        var projects = await context.Projects.ToDictionaryAsync(project => project.ProjectCode);
+
+        for (int i = 0; i < orderDefinitions.Length; i++)
+        {
+            var definition = orderDefinitions[i];
+            if (definition.SupplierIndex >= suppliers.Count)
+            {
+                throw new InvalidOperationException($"'{definition.Number}' siparişi için tedarikçi bulunamadı.");
+            }
+            var project = projects[definition.ProjectCode];
+            var order = await context.PurchaseOrders.FirstOrDefaultAsync(item => item.OrderNumber == definition.Number);
+            if (order == null)
+            {
+                int? requestId = null;
+                if (definition.RequestNumber != null)
+                {
+                    var request = await context.PurchaseRequests.FirstAsync(item => item.RequestNumber == definition.RequestNumber);
+                    requestId = request.Id;
+                    if (request.Status == PurchaseRequestStatus.Onaylandi)
+                    {
+                        request.Status = PurchaseRequestStatus.SipariseDonustu;
+                    }
+                }
+
+                order = new PurchaseOrder
+                {
+                    OrderNumber = definition.Number,
+                    PurchaseRequestId = requestId,
+                    SupplierId = suppliers[definition.SupplierIndex].Id,
+                    OrderDate = today.AddDays(-12 + i),
+                    ExpectedDeliveryDate = today.AddDays(-4 + i),
+                    Status = definition.Status,
+                    DeliveryAddress = $"{project.City} şantiye deposu"
+                };
+                await context.PurchaseOrders.AddAsync(order);
+                await context.SaveChangesAsync();
+            }
+
+            var orderItem = await context.PurchaseOrderItems.FirstOrDefaultAsync(item => item.PurchaseOrderId == order.Id);
+            if (orderItem == null)
+            {
+                Material material;
+                decimal quantity;
+                if (definition.RequestNumber != null)
+                {
+                    var request = await context.PurchaseRequests.FirstAsync(item => item.RequestNumber == definition.RequestNumber);
+                    var requestItem = await context.PurchaseRequestItems
+                        .Include(item => item.Material)
+                        .FirstAsync(item => item.PurchaseRequestId == request.Id);
+                    material = requestItem.Material;
+                    quantity = requestItem.RequestedQuantity;
+                }
+                else
+                {
+                    material = await context.Materials.FirstAsync(item => item.Code == definition.DirectMaterialCode);
+                    quantity = definition.DirectQuantity;
+                }
+
+                orderItem = new PurchaseOrderItem
+                {
+                    PurchaseOrderId = order.Id,
+                    MaterialId = material.Id,
+                    Quantity = quantity,
+                    UnitPrice = material.UnitPrice,
+                    TotalPrice = quantity * material.UnitPrice
+                };
+                await context.PurchaseOrderItems.AddAsync(orderItem);
+                order.TotalAmount = orderItem.TotalPrice;
+                await context.SaveChangesAsync();
+            }
+
+            decimal deliveredQuantity = definition.Status switch
+            {
+                PurchaseOrderStatus.KismiTeslim => Math.Round(orderItem.Quantity * 0.40m, 2),
+                PurchaseOrderStatus.Tamamlandi => orderItem.Quantity,
+                _ => 0m
+            };
+            if (deliveredQuantity > orderItem.Quantity)
+            {
+                deliveredQuantity = orderItem.Quantity;
+            }
+            if (deliveredQuantity > 0)
+            {
+                var deliveryNumber = $"SEED-DEL-{definition.Number}";
+                var delivery = await context.StockMovements.FirstOrDefaultAsync(item => item.DocumentNumber == deliveryNumber);
+                if (delivery == null)
+                {
+                    var warehouse = await context.Warehouses.FirstAsync(item => item.ProjectId == project.Id);
+                    await context.StockMovements.AddAsync(new StockMovement
+                    {
+                        MovementType = StockMovementType.Giris,
+                        ProjectId = project.Id,
+                        WarehouseId = warehouse.Id,
+                        MaterialId = orderItem.MaterialId,
+                        Quantity = deliveredQuantity,
+                        UnitPrice = orderItem.UnitPrice,
+                        TotalAmount = deliveredQuantity * orderItem.UnitPrice,
+                        MovementDate = today.AddDays(-4 + i),
+                        DocumentNumber = deliveryNumber,
+                        Description = $"{definition.Number} siparişinin demo teslimatı"
+                    });
+                }
+                orderItem.DeliveredQuantity = deliveredQuantity;
+                order.Status = definition.Status;
+                await context.SaveChangesAsync();
+            }
+        }
+    }
+
+    private static async Task SeedDailyReportsAsync(AppDbContext context)
+    {
+        DateTime today = DateTime.Today;
+        var preparer = await context.Users.FirstOrDefaultAsync(user => user.Username == "sefi_mehmet");
+        if (preparer == null)
+        {
+            throw new InvalidOperationException("Günlük rapor seed verisi için 'sefi_mehmet' kullanıcısı bulunamadı.");
+        }
+
+        string[] weatherConditions = ["Güneşli", "Parçalı bulutlu", "Yağmurlu", "Kapalı", "Rüzgarlı"];
+        string[] workSummaries =
+        [
+            "Kalıp ve donatı imalatları onaylı iş programına uygun biçimde sürdürüldü.",
+            "Elektrik ve mekanik tesisat hatlarında saha montajı ve kalite kontrolleri yapıldı.",
+            "Duvar, sıva ve ince iş ekipleri planlanan mahallerde çalıştı.",
+            "Beton dökümü öncesi hazırlık, numune alma ve kür işlemleri tamamlandı.",
+            "Saha düzenleme, malzeme kabulü ve iş güvenliği kontrolleri gerçekleştirildi."
+        ];
+        var random = new Random(42);
+        var projects = await context.Projects.OrderBy(project => project.ProjectCode).ToListAsync();
+
+        foreach (var project in projects)
+        {
+            int reportCount = await context.DailyReports.CountAsync(report => report.ProjectId == project.Id);
+            for (int dayOffset = 20; dayOffset >= 0 && reportCount < 6; dayOffset--)
+            {
+                DateTime reportDate = today.AddDays(-dayOffset);
+                if (await context.DailyReports.AnyAsync(report => report.ProjectId == project.Id && report.ReportDate == reportDate))
+                {
+                    continue;
+                }
+
+                int workersCount = await context.Attendances.CountAsync(attendance =>
+                    attendance.ProjectId == project.Id &&
+                    attendance.Date == reportDate &&
+                    attendance.Status == AttendanceStatus.Geldi);
+                int recordIndex = reportCount + 1;
+                await context.DailyReports.AddAsync(new DailyReport
+                {
+                    ProjectId = project.Id,
+                    ReportDate = reportDate,
+                    WeatherCondition = weatherConditions[random.Next(weatherConditions.Length)],
+                    Temperature = random.Next(-2, 19),
+                    TotalWorkersCount = workersCount,
+                    WorkDoneSummary = workSummaries[(recordIndex + project.Id) % workSummaries.Length],
+                    IssuesAndBlockers = recordIndex % 3 == 0 ? "Malzeme sevkiyatındaki kısa gecikme saha planlamasıyla giderildi." : null,
+                    SafetyNotes = "Günlük toolbox bilgilendirmesi yapıldı; kişisel koruyucu donanım kontrolleri tamamlandı.",
+                    PreparedByUserId = preparer.Id
+                });
+                await context.SaveChangesAsync();
+                reportCount++;
             }
         }
     }

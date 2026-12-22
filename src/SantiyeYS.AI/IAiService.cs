@@ -1,3 +1,5 @@
+using SantiyeYS.Core.Interfaces;
+
 namespace SantiyeYS.AI;
 
 /// <summary>
@@ -11,4 +13,6 @@ public interface IAiService
     Task<string> AnalyzeTaskRiskAsync(string title, DateTime startDate, DateTime endDate, int progressPercentage, CancellationToken cancellationToken = default);
     /// <summary>Güvenli, salt okunur şantiye verilerini kullanarak soruyu yanıtlar.</summary>
     Task<string> ChatAsync(string question, int projectId, CancellationToken cancellationToken = default);
+    /// <summary>Asistan ekranında gösterilen kategori ve örnek soruları döner.</summary>
+    IReadOnlyList<AssistantFunctionCategoryInfo> GetAssistantCategories();
 }

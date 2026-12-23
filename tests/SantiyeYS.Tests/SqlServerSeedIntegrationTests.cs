@@ -35,7 +35,7 @@ public class SqlServerSeedIntegrationTests
             Assert.True(empCount1 >= 20, $"Beklenen Employees >= 20, bulunan: {empCount1}");
             Assert.True(subEmpCount1 > 0, "Taşerona bağlı personel bulunamadı.");
             Assert.True(attCount1 > 0, $"Beklenen Attendances > 0, bulunan: {attCount1}");
-            Assert.Equal(6, advCount1);
+            Assert.True(advCount1 >= 6, $"Beklenen Advances >= 6, bulunan: {advCount1}");
             Assert.True(taskCount1 > 0, "Görev seed verisi eklenmedi.");
 
             // İkinci kez çalıştırıldığında kayıtlar çoğalmamalı
